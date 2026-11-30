@@ -6,11 +6,11 @@ import { ScaleIcon } from '../components/NavIcons.jsx';
 
 const tools = [
   { to: '/products', label: labels.products, Icon: PackageIcon },
-  { to: '/deliveries', label: labels.deliveries, Icon: PackageIcon },
+  // { to: '/deliveries', label: labels.deliveries, Icon: PackageIcon },
   { to: '/settlements', label: labels.settlements, Icon: ScaleIcon },
-  { to: '/closings', label: labels.closings, Icon: CalendarIcon },
+  // { to: '/closings', label: labels.closings, Icon: CalendarIcon },
   { to: '/statements', label: labels.statements, Icon: BanknoteIcon },
-  { to: '/audit', label: labels.audit, Icon: ScaleIcon },
+  // { to: '/audit', label: labels.audit, Icon: ScaleIcon },
 ];
 
 export default function ToolsPage() {

@@ -1,32 +1,28 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { usePartner } from '../partners.jsx';
 import { labels } from '../strings.km.js';
 import { formatDate, todayISO } from '../utils/money.js';
 import { LogOutIcon } from './Icons.jsx';
-import { ClockIcon, HomeIcon, UserIcon } from './NavIcons.jsx';
-import { SettingsIcon } from './Icons.jsx';
+import { ClockIcon, DocumentReportIcon, HomeIcon, UserIcon } from './NavIcons.jsx';
 import PartnerSwitcher from './PartnerSwitcher.jsx';
 
 const nav = [
   { to: '/', label: labels.dashboard, Icon: HomeIcon, end: true },
   { to: '/history', label: labels.history, Icon: ClockIcon },
-  { to: '/tools', label: labels.tools, Icon: SettingsIcon },
+  { to: '/reports', label: labels.reports, Icon: DocumentReportIcon },
 ];
 
 const linkClass = ({ isActive }) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold transition-colors ${isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100'}`;
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const { partner } = usePartner();
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[236px_1fr]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
-        <div className="mb-8 px-2">
+        <div className="mb-6 px-2">
           <p className="text-lg font-extrabold text-brand-800">{labels.appName}</p>
-          <div className="mt-1"><PartnerSwitcher /></div>
-          <p className="mt-1 text-xs text-slate-500">{partner?.name || labels.selectPartner}</p>
+          <p className="text-xs text-slate-500">គណនេយ្យអាជីវកម្ម</p>
         </div>
         <nav className="flex flex-col gap-1">
           {nav.map(({ to, label, Icon, end }) => (

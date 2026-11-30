@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { asyncHandler, ok } from '../errors.js';
-import { buildPeriodPreview, fetchEntries, summarize } from '../ledger.js';
+import { balanceDirection, buildPeriodPreview, fetchEntries, summarize } from '../ledger.js';
 import { toISODate } from '../dates.js';
 import { money } from '../money.js';
-import { periodFilterSchema, periodQuerySchema, validate } from '../schemas.js';
+import { monthlyReportQuerySchema, periodFilterSchema, periodQuerySchema, validate } from '../schemas.js';
+import { entryJson } from '../serialize.js';
 
 export const reportsRouter = Router();
 
@@ -51,6 +52,7 @@ reportsRouter.get('/summary', validate(periodFilterSchema, 'query'), asyncHandle
   const { from, to } = req.valid;
   const rows = await fetchEntries({ partnerId: req.partnerId, from, to });
   const totals = summarize(rows);
+  const netFlow = totals.totalLent + totals.totalPaidOut - totals.totalDelivered - totals.totalReceived;
   ok(res, {
     partnerId: req.partnerId,
     period: { from: from || null, to: to || null },
@@ -60,6 +62,49 @@ reportsRouter.get('/summary', validate(periodFilterSchema, 'query'), asyncHandle
     receivedPayments: money(totals.totalReceived),
     outgoingPayments: money(totals.totalPaidOut),
     transactionCount: totals.count,
+    netFlow: money(netFlow),
+  });
+}));
+
+/** Monthly report: opening balance, monthly totals, closing balance, and detailed entries. */
+reportsRouter.get('/monthly', validate(monthlyReportQuerySchema, 'query'), asyncHandler(async (req, res) => {
+  const month = req.valid.month || toISODate(new Date()).slice(0, 7);
+  const year = parseInt(month.slice(0, 4), 10);
+  const monthNum = parseInt(month.slice(5, 7), 10);
+  const lastDayNum = new Date(year, monthNum, 0).getDate();
+  const startDate = `${month}-01`;
+  const endDate = `${month}-${String(lastDayNum).padStart(2, '0')}`;
+
+  const preview = await buildPeriodPreview(startDate, endDate, {
+    partnerId: req.partnerId,
+    openingBalance: BigInt(req.partner.openingBalance),
+    withDetails: true,
+  });
+
+  const closingBalance = preview.closingBalance;
+  const direction = balanceDirection(closingBalance);
+
+  ok(res, {
+    partner: {
+      id: req.partner.id,
+      name: req.partner.name,
+      openingBalance: money(req.partner.openingBalance),
+    },
+    month,
+    period: {
+      from: preview.startDate,
+      to: preview.endDate,
+    },
+    openingBalance: money(preview.openingBalance),
+    totalLent: money(preview.totalLent),
+    totalProductValue: money(preview.totalDelivered),
+    totalSettled: money(preview.totalReceived + preview.totalPaidOut),
+    receivedPayments: money(preview.totalReceived),
+    outgoingPayments: money(preview.totalPaidOut),
+    closingBalance: money(closingBalance),
+    closingDirection: direction,
+    transactionCount: preview.transactionCount,
+    entries: preview.entries.map(entryJson).reverse(),
   });
 }));
 
