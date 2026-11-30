@@ -16,6 +16,12 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+.env.development
+.env.development.local
+
+# Exported reports
+reports/
+*.pdf
 
 # Editor directories and files
 .vscode/*
