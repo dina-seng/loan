@@ -1,6 +1,19 @@
 import { errorMessage } from './strings.km.js';
 
-const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+export function getApiBase() {
+  const raw = (import.meta.env.VITE_API_URL || '').trim();
+  if (!raw) return '';
+  const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const parsed = new URL(normalized);
+    if (typeof window !== 'undefined' && parsed.host === window.location.host) {
+      return '';
+    }
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
 
 const PARTNER_KEY = 'bl_partner_id';
 
@@ -27,9 +40,10 @@ function withPartner(body) {
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
+  const base = getApiBase();
   let response;
   try {
-    response = await fetch(`${BASE}/api/v1${path}`, {
+    response = await fetch(`${base}/api/v1${path}`, {
       method,
       credentials: 'include',
       headers: {
@@ -54,7 +68,8 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 /** Authenticated CSV download (a plain <a href> would not send the session cookie). */
 export async function downloadCsv(path, fallbackName = 'export.csv') {
-  const response = await fetch(`${BASE}/api/v1${path}`, { credentials: 'include' });
+  const base = getApiBase();
+  const response = await fetch(`${base}/api/v1${path}`, { credentials: 'include' });
   if (!response.ok) {
     let payload = null;
     try { payload = await response.json(); } catch { /* ignore */ }
