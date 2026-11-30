@@ -323,3 +323,38 @@ git reset --hard master
 # To sync remote (use caution, requires force push):
 # git push origin development --force-with-lease
 ```
+
+---
+
+## 12. Deploying to Vercel (Monorepo Serverless Setup)
+
+The repository includes a ready-to-use [`vercel.json`](./vercel.json) and [`api/index.js`](./api/index.js) bridge, allowing both the React Vite frontend and the Express/Prisma API to run seamlessly inside a single Vercel project.
+
+### 12.1 Project Settings in Vercel Dashboard
+
+When importing `dina-seng/loan` in [Vercel](https://vercel.com/new):
+
+1. **Framework Preset**: Select `Other` or `Vite`.
+2. **Root Directory**: Leave as `./` (the root repository).
+3. **Build Command**: `npm run build` (runs Prisma client generation + Vite build).
+4. **Output Directory**: `apps/web/dist`
+5. **Install Command**: `npm install` (or `npm ci`)
+
+### 12.2 Environment Variables on Vercel
+
+In Vercel **Project Settings > Environment Variables**, add the following keys:
+
+| Variable | Recommended Value / Description | Environments |
+|---|---|---|
+| `DATABASE_URL` | Neon pooled connection string: `postgresql://user:pass@ep-...-pooler...neon.tech/neondb?sslmode=require` | Production, Preview, Development |
+| `SESSION_SECRET` | Random string ≥ 32 characters (e.g. from `openssl rand -hex 32`) | Production, Preview, Development |
+| `CLIENT_URL` | Your Vercel domain, e.g. `https://your-app.vercel.app` (or custom domain `https://dinacreator.space`) | Production, Preview |
+| `API_URL` | Same as `CLIENT_URL` (e.g. `https://your-app.vercel.app`) | Production, Preview |
+| `NODE_ENV` | `production` | Production |
+| `COOKIE_SECURE` | `true` | Production, Preview |
+| `COOKIE_SAME_SITE` | `lax` | Production, Preview |
+| `BUSINESS_TIME_ZONE` | `Asia/Phnom_Penh` | Production, Preview |
+
+> [!TIP]
+> Since the Express API and React frontend share the exact same domain via Vercel rewrites, cookies use `COOKIE_SAME_SITE=lax` and there are no cross-origin CORS limitations. Neon connection pooling ensures smooth scaling without exhausting database connection limits.
+
