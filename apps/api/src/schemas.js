@@ -175,6 +175,10 @@ export const periodFilterSchema = z.object({
   path: ['to'],
 });
 
+export const monthlyReportQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'ទម្រង់ខែមិនត្រឹមត្រូវ (YYYY-MM)').optional(),
+});
+
 export const auditListSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),

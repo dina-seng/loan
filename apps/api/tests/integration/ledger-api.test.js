@@ -196,4 +196,18 @@ describe('entries API', () => {
     expect(novembers.map((row) => row.date)).toEqual(['2026-11-30']);
     expect(novembers[0].amount).toBe('111');
   });
+
+  it('monthly reports API computes opening, period totals, closing balance, and detailed entries', async () => {
+    const res = await get('/api/v1/reports/monthly?month=2026-11');
+    expect(res.status).toBe(200);
+    const data = res.body.data;
+    expect(data.month).toBe('2026-11');
+    expect(data.period.from).toBe('2026-11-01');
+    expect(data.period.to).toBe('2026-11-30');
+    expect(data.totalLent).toBe('111');
+    expect(data.transactionCount).toBe(1);
+    expect(data.entries).toHaveLength(1);
+    expect(data.entries[0].amount).toBe('111');
+    expect(data.closingDirection).toBe('PARTNER_OWES_US');
+  });
 });

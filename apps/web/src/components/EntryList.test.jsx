@@ -31,12 +31,14 @@ describe('EntryList', () => {
     expect(screen.getByText('ឱ្យខ្ចី ៛1,000,000 · ទំនិញ ៛0')).toBeInTheDocument();
   });
 
-  it('labels every type in Khmer and never prints a negative amount', () => {
+  it('labels every type in Khmer and displays semantic signs and colors for Dad\'s cash flow', () => {
     render(<EntryList entries={entries} monthlyTotals={monthlyTotals} />);
     expect(screen.getAllByText(labels.lend).length).toBeGreaterThan(0);
     expect(screen.getAllByText(labels.product).length).toBeGreaterThan(0);
     expect(screen.getByText(labels.settleIn)).toBeInTheDocument();
-    expect(screen.queryByText(/-\s*៛/)).toBeNull();
+    expect(screen.getByText('+៛5,000,000')).toHaveClass('text-amber-600');
+    expect(screen.getByText('-៛2,000,000')).toHaveClass('text-sky-700');
+    expect(screen.getAllByText('+៛1,000,000')[1]).toHaveClass('text-emerald-600');
   });
 
   it('hands the row to the delete flow instead of deleting directly', () => {

@@ -188,6 +188,96 @@ export async function getFirstOpenDate(partnerId, client = prisma) {
   return toISODate(addDays(latest.periodEnd, 1));
 }
 
+/**
+ * Active unsettled cycle for the main dashboard.
+ * Tracks ONLY transactions created after the most recent full settlement or
+ * active period closing (plus any carried-forward opening balance).
+ * If the net balance is 0 or was fully cleared by a settlement, all 3 summary
+ * cards immediately reset to 0.
+ */
+export async function getActiveDashboard(partnerId, client = prisma) {
+  const partner = await getPartner(partnerId, client);
+  const [allEntries, latestClosing, firstOpenDate] = await Promise.all([
+    fetchEntries({ partnerId, withDetails: true, client }),
+    latestActiveClosing(client, partnerId),
+    getFirstOpenDate(partnerId, client),
+  ]);
+
+  const overallBalance = computeBalance(allEntries, partner.openingBalance);
+  const recent = [...allEntries].reverse().slice(0, 8);
+  const closedPeriod = latestClosing ? {
+    startDate: toISODate(latestClosing.periodStart),
+    endDate: toISODate(latestClosing.periodEnd),
+  } : null;
+
+  // If the overall balance is 0 (or settled), active unsettled amounts are strictly 0.
+  if (overallBalance === 0n) {
+    return {
+      partner,
+      balance: 0n,
+      direction: 'SETTLED',
+      totals: {
+        totalLent: 0n,
+        totalDelivered: 0n,
+        totalProductValue: 0n,
+        totalReceived: 0n,
+        receivedPayments: 0n,
+        totalPaidOut: 0n,
+        outgoingPayments: 0n,
+        count: 0,
+        transactionCount: 0,
+      },
+      netFlow: 0n,
+      firstOpenDate,
+      closedPeriod,
+      recentEntries: recent,
+    };
+  }
+
+  // Determine candidate open entries after the latest active period closing:
+  let candidateEntries = allEntries;
+  if (latestClosing) {
+    const closedDateISO = toISODate(latestClosing.periodEnd);
+    candidateEntries = allEntries.filter((e) => toISODate(e.entryDate) > closedDateISO);
+  }
+
+  // Find the index of the most recent full settlement or settlement that cleared the balance to 0:
+  let lastFullSettlementIndex = -1;
+  for (let i = 0; i < candidateEntries.length; i++) {
+    const entry = candidateEntries[i];
+    if (
+      entry.settlement &&
+      (entry.settlement.status === 'FULL' || BigInt(entry.settlement.balanceAfter) === 0n)
+    ) {
+      lastFullSettlementIndex = i;
+    }
+  }
+
+  let activeEntries = candidateEntries;
+  if (lastFullSettlementIndex !== -1) {
+    activeEntries = candidateEntries.slice(lastFullSettlementIndex + 1);
+  }
+
+  const activeTotals = summarize(activeEntries);
+
+  return {
+    partner,
+    balance: overallBalance,
+    direction: balanceDirection(overallBalance),
+    totals: {
+      totalLent: activeTotals.totalLent,
+      totalProductValue: activeTotals.totalDelivered,
+      receivedPayments: activeTotals.totalReceived,
+      outgoingPayments: activeTotals.totalPaidOut,
+      transactionCount: activeTotals.count,
+    },
+    netFlow: activeTotals.totalLent + activeTotals.totalPaidOut - activeTotals.totalDelivered - activeTotals.totalReceived,
+    firstOpenDate,
+    closedPeriod,
+    recentEntries: recent,
+  };
+}
+
 /** Server-computed monthly subtotals — the browser never adds money itself. */
 export function monthlyTotals(entries = []) {
   const months = new Map();
@@ -214,13 +304,14 @@ export async function buildPeriodPreview(startValue, endValue, {
   client = prisma,
   partnerId,
   openingBalance = 0n,
+  withDetails = false,
 } = {}) {
   const { startDate, endDate } = assertRange(startValue, endValue);
   const startISO = toISODate(startDate);
   const endISO = toISODate(endDate);
 
   const [entries, previousClosing] = await Promise.all([
-    fetchEntries({ partnerId, client }),
+    fetchEntries({ partnerId, withDetails, client }),
     client.periodClosing.findFirst({
       where: { partnerId, status: 'ACTIVE', periodEnd: { lt: startDate } },
       orderBy: { periodEnd: 'desc' },
