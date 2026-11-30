@@ -29,12 +29,41 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const webDist = path.resolve(here, '../../web/dist');
 
 const defaultCsp = helmet.contentSecurityPolicy.getDefaultDirectives();
-const allowedOrigins = config.clientUrl.split(',').map((value) => value.trim()).filter(Boolean);
+
+function getAllowedOrigins() {
+  const custom = (config.clientUrl || '').split(',').map((v) => v.trim()).filter(Boolean);
+  const defaults = [
+    'https://loan.dinacreator.space',
+    'https://dinacreator.space',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+  ].filter(Boolean);
+  return Array.from(new Set([...custom, ...defaults]));
+}
+
+function isOriginAllowed(origin, req) {
+  if (!origin) return true;
+  const cleanOrigin = origin.replace(/\/$/, '').toLowerCase();
+  const allowed = getAllowedOrigins().map((o) => o.replace(/\/$/, '').toLowerCase());
+  if (allowed.includes(cleanOrigin)) return true;
+
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const hostHeader = (req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').toLowerCase();
+    if (originHost && hostHeader && (originHost === hostHeader || hostHeader.startsWith(originHost))) {
+      return true;
+    }
+  } catch { /* ignore */ }
+
+  return false;
+}
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+
+  const allowedOrigins = getAllowedOrigins();
 
   // Private business data must never appear in search engines.
   app.use((_req, res, next) => {
@@ -59,15 +88,15 @@ export function createApp() {
     crossOriginEmbedderPolicy: false,
   }));
   app.use(compression());
-  app.use(cors({
-    origin(origin, callback) {
-      // Same-origin requests (including health checks) have no Origin header.
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error('CORS origin not allowed'));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-Partner-Id'],
+  app.use(cors((req, callback) => {
+    const origin = req.headers.origin;
+    const allowed = isOriginAllowed(origin, req);
+    callback(null, {
+      origin: allowed,
+      credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'X-Partner-Id'],
+    });
   }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
