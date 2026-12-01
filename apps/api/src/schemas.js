@@ -75,21 +75,6 @@ export const partnerUpdateSchema = z.object({
   message: 'សូមបញ្ចូលទិន្នន័យដែលត្រូវកែ',
 });
 
-export const productCreateSchema = z.object({
-  name: z.string().trim().min(1, 'សូមបញ្ចូលឈ្មោះទំនិញ').max(120),
-  unit: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
-  defaultUnitPrice: amountString.optional().nullable(),
-  note,
-});
-
-export const productUpdateSchema = z.object({
-  name: z.string().trim().min(1, 'សូមបញ្ចូលឈ្មោះទំនិញ').max(120).optional(),
-  unit: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
-  defaultUnitPrice: amountString.optional().nullable(),
-  note,
-  isActive: z.boolean().optional(),
-}).refine((value) => Object.keys(value).length > 0, { message: 'សូមបញ្ចូលទិន្នន័យដែលត្រូវកែ' });
-
 const deliveryItemSchema = z.object({
   productId: uuid.optional().nullable(),
   productName: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
@@ -150,17 +135,6 @@ export const reopenSchema = z.object({
 export const entryListSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
-  from: dateString.optional(),
-  to: dateString.optional(),
-  type: z.enum(['LEND', 'PRODUCT', 'SETTLE_IN', 'SETTLE_OUT']).optional(),
-  kind: z.enum(['LENDING', 'DELIVERY', 'PAYMENT']).optional(),
-  search: z.string().trim().max(120).optional(),
-  includeVoided: booleanQuery.default(false),
-});
-
-export const listQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
   from: dateString.optional(),
   to: dateString.optional(),
   type: z.enum(['LEND', 'PRODUCT', 'SETTLE_IN', 'SETTLE_OUT']).optional(),

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api } from '../api.js';
-import { labels, errorMessage } from '../strings.km.js';
+import { labels } from '../strings.km.js';
+import { useToast } from '../components/Toast.jsx';
 import { usePartner } from '../partners.jsx';
 import { EmptyState, Field, InlineError, PageHeader } from '../components/Ui.jsx';
 import { formatDate } from '../utils/money.js';
+import { useSwrResource } from '../useSwrResource.js';
 
 const actionLabels = {
   ENTRY_CREATE: labels.lend,
@@ -12,32 +14,27 @@ const actionLabels = {
   SETTLEMENT_CREATE: labels.settlements,
   PARTNER_CREATE: labels.addPartner,
   PARTNER_UPDATE: labels.editName,
-  PRODUCT_CREATE: labels.addProduct,
-  PRODUCT_UPDATE: labels.editName,
-  PRODUCT_DEACTIVATE: labels.deactivate,
   PERIOD_CLOSE: labels.close,
   PERIOD_REOPEN: labels.reopen,
 };
 
 export default function AuditPage() {
   const { partner } = usePartner();
-  const [rows, setRows] = useState([]);
+  const { show } = useToast();
   const [action, setAction] = useState('');
-  const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const fetcher = useCallback(async () => {
     const params = new URLSearchParams({ pageSize: '100' });
     if (action) params.set('action', action);
-    try {
-      const { data } = await api(`/audit?${params}`);
-      setRows(data);
-      setError('');
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }, [action, partner?.id]);
+    const { data } = await api(`/audit?${params}`);
+    return data;
+  }, [action]);
 
-  useEffect(() => { load(); }, [load]);
+  const onError = useCallback((message, hadData) => {
+    if (hadData) show(message, 'error');
+  }, [show]);
+
+  const { data: rows, loading, error } = useSwrResource(`audit:${action}`, partner?.id, fetcher, { onError });
 
   return (
     <>
@@ -45,13 +42,16 @@ export default function AuditPage() {
       <InlineError message={error} />
       <div className="mb-4">
         <Field label={labels.action}>
-          <select className="input" value={action} onChange={(event) => setAction(event.target.value)}>
+          <select className="input" value={action} disabled={loading}
+            onChange={(event) => setAction(event.target.value)}>
             <option value="">{labels.all}</option>
             {Object.keys(actionLabels).map((key) => <option key={key} value={key}>{actionLabels[key]}</option>)}
           </select>
         </Field>
       </div>
-      {!rows.length ? <EmptyState message={labels.noData} /> : (
+      {!rows?.length ? (
+        <EmptyState message={loading ? labels.loading : labels.noData} />
+      ) : (
         <div className="space-y-2">
           {rows.map((row) => (
             <article key={row.id} className="card p-3">

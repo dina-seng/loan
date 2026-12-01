@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReportsPage from './ReportsPage.jsx';
+import { clearAllCache } from '../cache.js';
 import { labels } from '../strings.km.js';
 
 vi.mock('../api.js', () => ({
@@ -67,6 +68,7 @@ const mockReportData = {
 
 describe('ReportsPage', () => {
   beforeEach(() => {
+    clearAllCache();
     vi.clearAllMocks();
     api.mockResolvedValue({ data: mockReportData });
   });

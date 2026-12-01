@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { labels } from '../strings.km.js';
@@ -16,13 +17,24 @@ const linkClass = ({ isActive }) => `flex min-h-[44px] items-center gap-3 rounde
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[236px_1fr]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
         <div className="mb-6 px-2">
           <p className="text-lg font-extrabold text-brand-800">{labels.appName}</p>
-          <p className="text-xs text-slate-500">គណនេយ្យអាជីវកម្ម</p>
+          <p className="text-xs text-slate-500">{labels.tagline}</p>
         </div>
         <nav className="flex flex-col gap-1">
           {nav.map(({ to, label, Icon, end }) => (
@@ -32,9 +44,9 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <button type="button" onClick={logout} className="mt-auto flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold text-slate-500 hover:bg-slate-100">
+        <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-auto flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold text-slate-500 hover:bg-slate-100 disabled:opacity-50">
           <LogOutIcon className="h-5 w-5" />
-          {labels.logout}
+          {loggingOut ? labels.loading : labels.logout}
         </button>
       </aside>
 
@@ -50,7 +62,7 @@ export default function Layout() {
               <span className="hidden items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1.5 text-xs font-bold sm:inline-flex">
                 <UserIcon className="h-4 w-4" />{user?.displayName || labels.partner}
               </span>
-              <button type="button" onClick={logout} className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 hover:bg-brand-600" aria-label={labels.logout} title={labels.logout}>
+              <button type="button" onClick={handleLogout} disabled={loggingOut} className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 hover:bg-brand-600 disabled:opacity-50 lg:hidden" aria-label={labels.logout} title={labels.logout}>
                 <LogOutIcon className="h-5 w-5" />
               </button>
             </div>

@@ -17,28 +17,41 @@ import DeliveryModal from "../components/DeliveryModal.jsx";
 import SettlementModal from "../components/SettlementModal.jsx";
 import EntryList from "../components/EntryList.jsx";
 import { BanknoteIcon, PackageIcon } from "../components/Icons.jsx";
-import { ScaleIcon } from "../components/NavIcons.jsx";
+import { getCached, invalidatePartnerPrefix, setCached } from "../cache.js";
 import { todayISO } from "../utils/money.js";
 
 export default function DashboardPage() {
-  const [data, setData] = useState(null);
+  const { partner, refresh, syncPartnerBalance } = usePartner();
+  const [data, setData] = useState(() => getCached("dashboard", partner?.id));
   const [modal, setModal] = useState(null);
   const [confirmSettle, setConfirmSettle] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const settleIdRef = useRef(newEntryId());
   const { show } = useToast();
-  const { partner, refresh } = usePartner();
+
+  const applyDashboard = useCallback(
+    (next) => {
+      setData(next);
+      setCached("dashboard", next, partner?.id);
+      syncPartnerBalance?.(partner?.id, next);
+    },
+    [partner?.id, syncPartnerBalance],
+  );
 
   const load = useCallback(async () => {
+    const cached = getCached("dashboard", partner?.id);
+    setData(cached);
     try {
       const { data: result } = await api("/dashboard");
-      setData(result);
+      applyDashboard(result);
       setError("");
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = errorMessage(err);
+      setError(msg);
+      show(msg, "error");
     }
-  }, [partner?.id]);
+  }, [partner?.id, applyDashboard, show]);
 
   useEffect(() => {
     load();
@@ -50,7 +63,7 @@ export default function DashboardPage() {
     if (!partner) return;
     setBusy(true);
     try {
-      await api(`/partners/${partner.id}/settle`, {
+      const result = await api(`/partners/${partner.id}/settle`, {
         method: "POST",
         body: {
           id: settleIdRef.current,
@@ -58,22 +71,35 @@ export default function DashboardPage() {
         },
       });
       settleIdRef.current = newEntryId();
+      if (result?.meta?.dashboard) {
+        applyDashboard(result.meta.dashboard);
+        invalidatePartnerPrefix("history", partner.id);
+        invalidatePartnerPrefix("reports", partner.id);
+      } else {
+        await Promise.all([load(), refresh()]);
+      }
       show(labels.saved);
       setConfirmSettle(false);
-      await Promise.all([load(), refresh()]);
     } catch (err) {
-      if (err.code === "PERIOD_CLOSED" && err.details?.earliestAllowedDate) {
-        setError(closedPeriodMessage(err.details));
-      } else {
-        setError(errorMessage(err));
-      }
+      const msg =
+        err.code === "PERIOD_CLOSED" && err.details?.earliestAllowedDate
+          ? closedPeriodMessage(err.details)
+          : errorMessage(err);
+      setError(msg);
+      show(msg, "error");
     } finally {
       setBusy(false);
     }
   };
 
-  const saved = async () => {
-    await Promise.all([load(), refresh()]);
+  const saved = async (result) => {
+    if (result?.meta?.dashboard) {
+      applyDashboard(result.meta.dashboard);
+      invalidatePartnerPrefix("history", partner?.id);
+      invalidatePartnerPrefix("reports", partner?.id);
+    } else {
+      await Promise.all([load(), refresh()]);
+    }
     show(labels.saved);
   };
 
@@ -151,8 +177,9 @@ export default function DashboardPage() {
                 <button
                   key={id}
                   type="button"
+                  disabled={busy}
                   onClick={() => setModal(id)}
-                  className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-center text-xs font-extrabold transition-transform active:scale-[0.98] ${style}`}
+                  className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-center text-xs font-extrabold transition-transform active:scale-[0.98] disabled:opacity-50 ${style}`}
                 >
                   <Icon className="h-5 w-5 shrink-0" />
                   <span className="truncate">{label}</span>
@@ -198,6 +225,8 @@ export default function DashboardPage() {
       <SettlementModal
         open={modal === "SETTLEMENT"}
         firstOpenDate={data?.firstOpenDate}
+        balance={data?.balance}
+        balanceDirection={data?.direction}
         onClose={() => setModal(null)}
         onSaved={saved}
       />

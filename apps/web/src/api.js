@@ -41,11 +41,15 @@ function withPartner(body) {
 
 export async function api(path, { method = 'GET', body } = {}) {
   const base = getApiBase();
+  const controller = new AbortController();
+  // A hung request must not leave Dad staring at a spinner forever.
+  const timeout = setTimeout(() => controller.abort(), 10_000);
   let response;
   try {
     response = await fetch(`${base}/api/v1${path}`, {
       method,
       credentials: 'include',
+      signal: controller.signal,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(getSelectedPartnerId() ? { 'X-Partner-Id': getSelectedPartnerId() } : {}),
@@ -54,6 +58,8 @@ export async function api(path, { method = 'GET', body } = {}) {
     });
   } catch {
     throw new ApiError({ error: { code: 'NETWORK' } });
+  } finally {
+    clearTimeout(timeout);
   }
 
   let payload;

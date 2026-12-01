@@ -5,14 +5,15 @@ import { audit, jsonSafe } from '../audit.js';
 import { asyncHandler, conflict, notFound, ok } from '../errors.js';
 import {
   balanceDirection,
+  getActiveDashboard,
   getPartnerBalance,
   getPartnerSummary,
   listPartnerBalances,
   settlePartner,
 } from '../ledger.js';
 import { parseAmount, money } from '../money.js';
-import { assertUuidParam, normalizePartnerName } from '../partner.js';
-import { entryJson, partnerJson } from '../serialize.js';
+import { assertUuidParam, invalidatePartner, normalizePartnerName } from '../partner.js';
+import { dashboardJson, entryJson, partnerJson } from '../serialize.js';
 import { parseDate, todayISO } from '../dates.js';
 import { settleSchema, partnerCreateSchema, partnerUpdateSchema, validate } from '../schemas.js';
 
@@ -37,7 +38,7 @@ partnersRouter.get('/:id', asyncHandler(async (req, res) => {
   const id = assertUuidParam(req.params.id);
   const partner = await prisma.partner.findUnique({ where: { id } });
   if (!partner) throw notFound();
-  const { balance, totals } = await getPartnerSummary(id);
+  const { balance, totals } = await getPartnerSummary(id, { partner });
   ok(res, partnerJson(partner, balance, totals));
 }));
 
@@ -77,7 +78,8 @@ partnersRouter.patch('/:id', validate(partnerUpdateSchema), asyncHandler(async (
     }, tx);
     return updated;
   });
-  const balance = await getPartnerBalance(partner.id);
+  invalidatePartner(partner.id);
+  const balance = await getPartnerBalance(partner.id, undefined, { partner });
   ok(res, partnerJson(partner, balance));
 }));
 
@@ -93,7 +95,8 @@ partnersRouter.post('/:id/settle', validate(settleSchema), asyncHandler(async (r
     note: req.valid.note,
     userId: req.user.id,
   });
-  ok(res, entryJson(row), undefined, created ? 201 : 200);
+  const dashboard = await getActiveDashboard(partner.id, undefined, { partner });
+  ok(res, entryJson(row), { dashboard: dashboardJson(dashboard) }, created ? 201 : 200);
 }));
 
 /** Opening-balance direction, useful when rendering a negative starting balance. */

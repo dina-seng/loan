@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import { prisma } from '../db.js';
 import { asyncHandler, ok } from '../errors.js';
-import { balanceDirection, buildPeriodPreview, fetchEntries, summarize } from '../ledger.js';
-import { toISODate } from '../dates.js';
+import { balanceDirection, buildPeriodPreview, fetchEntries, totalsFromGroups } from '../ledger.js';
+import { dateWhere, toBusinessISODate, toISODate } from '../dates.js';
 import { money } from '../money.js';
 import { monthlyReportQuerySchema, periodFilterSchema, periodQuerySchema, validate } from '../schemas.js';
 import { entryJson } from '../serialize.js';
@@ -31,7 +32,7 @@ reportsRouter.get('/transactions.csv', asyncHandler(async (req, res) => {
     const settlement = row.settlement;
     return [
       toISODate(row.entryDate), row.type, row.amount.toString(), row.note || '', row.reference || '',
-      row.voidedAt ? toBusinessDate(row.voidedAt) : '',
+      row.voidedAt ? toBusinessISODate(row.voidedAt) : '',
       item?.productName || '', item?.quantity != null ? String(Math.round(Number(item.quantity))) : '', item?.unitPrice?.toString?.() || '',
       item?.lineTotal?.toString?.() || '', settlement?.direction || '', settlement?.status || '',
       settlement?.balanceAfter?.toString?.() || '',
@@ -42,16 +43,16 @@ reportsRouter.get('/transactions.csv', asyncHandler(async (req, res) => {
   res.send(`\uFEFF${[header, ...lines].join('\r\n')}`);
 }));
 
-function toBusinessDate(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toISOString().slice(0, 10);
-}
-
-/** Arbitrary-period totals, identical to the dashboard and closing preview. */
+/** Arbitrary-period totals, aggregated directly in PostgreSQL. */
 reportsRouter.get('/summary', validate(periodFilterSchema, 'query'), asyncHandler(async (req, res) => {
   const { from, to } = req.valid;
-  const rows = await fetchEntries({ partnerId: req.partnerId, from, to });
-  const totals = summarize(rows);
+  const groups = await prisma.entry.groupBy({
+    by: ['type'],
+    where: { partnerId: req.partnerId, voidedAt: null, ...dateWhere('entryDate', from, to) },
+    _sum: { amount: true },
+    _count: { _all: true },
+  });
+  const totals = totalsFromGroups(groups);
   const netFlow = totals.totalLent + totals.totalPaidOut - totals.totalDelivered - totals.totalReceived;
   ok(res, {
     partnerId: req.partnerId,
@@ -131,7 +132,7 @@ reportsRouter.get('/statement', validate(periodFilterSchema, 'query'), asyncHand
       amount: money(entry.amount),
       signedAmount: money(signed),
       balanceAfter: money(running),
-      voidedAt: entry.voidedAt ? toBusinessDate(entry.voidedAt) : null,
+      voidedAt: entry.voidedAt ? toBusinessISODate(entry.voidedAt) : null,
     };
   });
   ok(res, {

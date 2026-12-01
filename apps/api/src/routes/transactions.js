@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../db.js';
 import { asyncHandler, notFound, ok } from '../errors.js';
 import { ENTRY_INCLUDE, monthlyTotals } from '../ledger.js';
+import { dateWhere } from '../dates.js';
 import { assertUuidParam } from '../partner.js';
 import { entryJson } from '../serialize.js';
 import { entryListSchema, validate } from '../schemas.js';
@@ -20,12 +21,7 @@ transactionsRouter.get('/', validate(entryListSchema, 'query'), asyncHandler(asy
   const types = type ? [type] : (kind ? KIND_TYPES[kind] : undefined);
   const where = {
     partnerId: req.partnerId,
-    ...(from || to ? {
-      entryDate: {
-        ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
-        ...(to ? { lte: new Date(`${to}T00:00:00.000Z`) } : {}),
-      },
-    } : {}),
+    ...dateWhere('entryDate', from, to),
     ...(includeVoided ? {} : { voidedAt: null }),
     ...(types ? { type: { in: types } } : {}),
     ...(search ? {

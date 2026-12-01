@@ -14,8 +14,10 @@ authRouter.post('/login', asyncHandler(async (req, res) => {
     throw new AppError('INVALID_CREDENTIALS', 401);
   }
   throttle.reset();
-  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-  await createSession(user.id, res);
+  await Promise.all([
+    prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
+    createSession(user, res),
+  ]);
   ok(res, { user: { id: user.id, username: user.username, displayName: user.displayName, role: user.role } });
 }));
 
