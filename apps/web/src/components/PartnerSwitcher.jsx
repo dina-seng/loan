@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { labels } from '../strings.km.js';
+import { errorMessage, labels } from '../strings.km.js';
 import { usePartner } from '../partners.jsx';
 import { useToast } from './Toast.jsx';
-import { Field, InlineError, Modal } from './Ui.jsx';
+import { EmptyState, Field, InlineError, Modal } from './Ui.jsx';
 import { CheckIcon, ChevronDownIcon, PlusIcon } from './Icons.jsx';
 import { formatPositive } from '../utils/money.js';
 
@@ -34,7 +34,9 @@ export default function PartnerSwitcher({ compact = false }) {
       setEditing(null);
       setOpen(true);
     } catch (err) {
-      setError(err.message || labels.error);
+      const message = errorMessage(err);
+      setError(message);
+      show(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -55,10 +57,11 @@ export default function PartnerSwitcher({ compact = false }) {
       <Modal open={open} onClose={() => setOpen(false)} title={labels.selectPartner} footer={
         <div className="flex gap-2">
           <button type="button" className="btn-secondary flex-1" onClick={() => setOpen(false)}>{labels.cancel}</button>
-          <button type="button" className="btn-primary flex-1" onClick={() => openEditor()}><PlusIcon className="h-5 w-5" />{labels.addPartner}</button>
+          <button type="button" className="btn-primary flex-1" onClick={() => openEditor()} disabled={busy}><PlusIcon className="h-5 w-5" />{labels.addPartner}</button>
         </div>
       }>
         <div className="space-y-2">
+          {!partners.length && <EmptyState message={labels.noPartners} />}
           {partners.map((item) => (
             <button
               key={item.id}
@@ -82,14 +85,14 @@ export default function PartnerSwitcher({ compact = false }) {
         </div>
       </Modal>
 
-      <Modal open={Boolean(editing)} onClose={() => { setEditing(null); setOpen(true); }} title={editing === 'new' ? labels.addPartner : labels.editName} footer={
+      <Modal open={Boolean(editing)} onClose={busy ? () => {} : () => { setEditing(null); setOpen(true); }} title={editing === 'new' ? labels.addPartner : labels.editName} footer={
         <div className="flex gap-2">
-          <button type="button" className="btn-secondary flex-1" onClick={() => { setEditing(null); setOpen(true); }}>{labels.cancel}</button>
+          <button type="button" className="btn-secondary flex-1" onClick={() => { setEditing(null); setOpen(true); }} disabled={busy}>{labels.cancel}</button>
           <button form="partner-form" type="submit" className="btn-primary flex-[2]" disabled={busy}>{busy ? labels.loading : labels.save}</button>
         </div>
       }>
         <form id="partner-form" onSubmit={save} className="space-y-3">
-          <Field label={labels.partnerName}><input className="input" value={form.name} maxLength={120} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
+          <Field label={labels.partnerName}><input className="input" value={form.name} maxLength={120} disabled={busy} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
           <InlineError message={error} />
         </form>
       </Modal>

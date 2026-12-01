@@ -8,12 +8,11 @@ import express from 'express';
 import helmet from 'helmet';
 import { config } from './config.js';
 import { prisma } from './db.js';
-import { errorHandler, ok } from './errors.js';
+import { errorHandler } from './errors.js';
 import { authRouter } from './routes/auth.js';
 import { authRequired } from './auth.js';
 import { partnerRequired } from './partner.js';
 import { partnersRouter } from './routes/partners.js';
-import { productsRouter } from './routes/products.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { entriesRouter } from './routes/entries.js';
 import { lendingRouter } from './routes/lending.js';
@@ -101,22 +100,21 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
-  app.get('/health', async (_req, res) => {
+  const checkHealth = async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
       res.status(200).json({ ok: true, status: 'healthy', database: 'connected', timestamp: new Date().toISOString() });
     } catch {
       res.status(503).json({ ok: false, status: 'unhealthy', database: 'disconnected' });
     }
-  });
+  };
+
+  app.get('/health', checkHealth);
 
   const api = express.Router();
-  api.get('/health', (_req, res) => ok(res, { status: 'ok' }));
+  api.get('/health', checkHealth);
   api.use('/auth', authRouter);
   api.use('/partners', partnersRouter);
-
-  // The product catalog is shared by every partner; only login is required.
-  api.use('/products', authRequired, productsRouter);
 
   // Every financial route is scoped to the selected partner before reaching its router.
   const partnerScoped = [

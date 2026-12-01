@@ -43,24 +43,31 @@ export function PartnerProvider({ children }) {
 
   const createPartner = useCallback(async (body) => {
     const { data } = await api('/partners', { method: 'POST', body });
-    setPartners((prev) => [...prev, data]);
+    setPartners((prev) => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
     selectPartner(data.id); // header + dashboard switch immediately
-    refresh().catch(() => {}); // reconcile balances in the background
     return data;
-  }, [refresh, selectPartner]);
+  }, [selectPartner]);
 
   const updatePartner = useCallback(async (id, body) => {
     const { data } = await api(`/partners/${id}`, { method: 'PATCH', body });
     setPartners((prev) => prev.map((item) => (item.id === id ? data : item)));
-    refresh().catch(() => {});
     return data;
-  }, [refresh]);
+  }, []);
+
+  const syncPartnerBalance = useCallback((id, dashboard) => {
+    if (!id || !dashboard) return;
+    setPartners((prev) => prev.map((item) => (
+      item.id === id
+        ? { ...item, balance: dashboard.balance, direction: dashboard.direction }
+        : item
+    )));
+  }, []);
 
   const partner = partners.find((p) => p.id === selectedId) || null;
   const value = useMemo(() => ({
     partners, partner, selectedId, loading,
-    selectPartner, createPartner, updatePartner, refresh,
-  }), [partners, partner, selectedId, loading, selectPartner, createPartner, updatePartner, refresh]);
+    selectPartner, createPartner, updatePartner, syncPartnerBalance, refresh,
+  }), [partners, partner, selectedId, loading, selectPartner, createPartner, updatePartner, syncPartnerBalance, refresh]);
 
   return <PartnerContext.Provider value={value}>{children}</PartnerContext.Provider>;
 }

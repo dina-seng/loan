@@ -6,11 +6,12 @@ import { asyncHandler, conflict, notFound, ok } from '../errors.js';
 import { assertUuidParam } from '../partner.js';
 import {
   buildPeriodPreview,
+  getActiveDashboard,
   lockPartner,
   previewToSnapshot,
 } from '../ledger.js';
 import { assertRange as validateRange, toISODate } from '../dates.js';
-import { closingJson } from '../serialize.js';
+import { closingJson, dashboardJson } from '../serialize.js';
 import { closingCreateSchema, periodQuerySchema, reopenSchema, validate } from '../schemas.js';
 
 export const periodClosingsRouter = Router();
@@ -129,7 +130,8 @@ periodClosingsRouter.post('/', ownerRequired, validate(closingCreateSchema), asy
     return created;
   });
 
-  ok(res, closingJson(row), undefined, 201);
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, closingJson(row), { dashboard: dashboardJson(dashboard) }, 201);
 }));
 
 /** Reopen only the latest ACTIVE closing; audit who did it and why. */
@@ -171,5 +173,6 @@ periodClosingsRouter.post('/:id/reopen', ownerRequired, validate(reopenSchema), 
     }, tx);
     return reopened;
   });
-  ok(res, closingJson(row));
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, closingJson(row), { dashboard: dashboardJson(dashboard) });
 }));

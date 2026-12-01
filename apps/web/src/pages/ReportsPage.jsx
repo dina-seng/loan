@@ -8,30 +8,79 @@ import EntryList from '../components/EntryList.jsx';
 import VoidDialog from '../components/VoidDialog.jsx';
 import { BanknoteIcon, ChevronLeftIcon, ChevronRightIcon, PackageIcon, PrinterIcon } from '../components/Icons.jsx';
 import { ScaleIcon } from '../components/NavIcons.jsx';
+import { getCached, invalidatePartnerPrefix, setCached } from '../cache.js';
 import { balanceTone, formatMoney, formatMonth, formatPositive, shiftMonthISO, todayISO } from '../utils/money.js';
 
+function applyVoidToReport(prev, deleted) {
+  if (!prev || !deleted) return prev;
+  const amount = BigInt(deleted.amount || '0');
+  const nextEntries = prev.entries.filter((e) => e.id !== deleted.id);
+  let totalLent = BigInt(prev.totalLent || '0');
+  let totalProductValue = BigInt(prev.totalProductValue || '0');
+  let receivedPayments = BigInt(prev.receivedPayments || '0');
+  let outgoingPayments = BigInt(prev.outgoingPayments || '0');
+  let closingBalance = BigInt(prev.closingBalance || '0');
+
+  if (deleted.type === 'LEND') {
+    totalLent -= amount;
+    closingBalance -= amount;
+  } else if (deleted.type === 'PRODUCT') {
+    totalProductValue -= amount;
+    closingBalance += amount;
+  } else if (deleted.type === 'SETTLE_IN') {
+    receivedPayments -= amount;
+    closingBalance += amount;
+  } else if (deleted.type === 'SETTLE_OUT') {
+    outgoingPayments -= amount;
+    closingBalance -= amount;
+  }
+
+  return {
+    ...prev,
+    totalLent: totalLent.toString(),
+    totalProductValue: totalProductValue.toString(),
+    receivedPayments: receivedPayments.toString(),
+    outgoingPayments: outgoingPayments.toString(),
+    totalSettled: (receivedPayments + outgoingPayments).toString(),
+    closingBalance: closingBalance.toString(),
+    closingDirection: closingBalance > 0n ? 'PARTNER_OWES_US' : closingBalance < 0n ? 'WE_OWE_PARTNER' : 'SETTLED',
+    transactionCount: Math.max(0, (prev.transactionCount || 0) - 1),
+    entries: nextEntries,
+  };
+}
+
 export default function ReportsPage() {
+  const { partner, syncPartnerBalance } = usePartner();
   const [month, setMonth] = useState(() => todayISO().slice(0, 7));
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `reports:${month}`;
+  const [report, setReport] = useState(() => getCached(cacheKey, partner?.id));
+  const [loading, setLoading] = useState(() => !getCached(cacheKey, partner?.id));
   const [toDelete, setToDelete] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { show } = useToast();
-  const { partner } = usePartner();
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const cached = getCached(cacheKey, partner?.id);
+    if (cached) {
+      setReport(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await api(`/reports/monthly?month=${month}`);
       setReport(res.data);
+      setCached(cacheKey, res.data, partner?.id);
       setError('');
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = errorMessage(err);
+      setError(msg);
+      show(msg, 'error');
     } finally {
       setLoading(false);
     }
-  }, [month, partner?.id]);
+  }, [month, partner?.id, cacheKey, show]);
 
   useEffect(() => {
     load();
@@ -40,12 +89,21 @@ export default function ReportsPage() {
   const confirmDelete = async (reason) => {
     setBusy(true);
     try {
-      await api(`/entries/${toDelete.id}/void`, { method: 'POST', body: { reason: reason || null } });
+      const res = await api(`/entries/${toDelete.id}/void`, { method: 'POST', body: { reason: reason || null } });
+      const next = applyVoidToReport(report, toDelete);
+      setReport(next);
+      setCached(cacheKey, next, partner?.id);
+      invalidatePartnerPrefix('history', partner?.id);
+      if (res?.meta?.dashboard) {
+        setCached('dashboard', res.meta.dashboard, partner?.id);
+        syncPartnerBalance?.(partner?.id, res.meta.dashboard);
+      }
       show(labels.saved);
       setToDelete(null);
-      await load();
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = errorMessage(err);
+      setError(msg);
+      show(msg, 'error');
     } finally {
       setBusy(false);
     }
@@ -190,7 +248,7 @@ export default function ReportsPage() {
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-slate-900">{labels.monthlyEntries}</h3>
               <span className="text-xs font-bold text-slate-500">
-                {report.entries.length} {labels.all}
+                {report.transactionCount} {labels.transactionCount}
               </span>
             </div>
 
@@ -205,6 +263,7 @@ export default function ReportsPage() {
 
       <VoidDialog
         open={Boolean(toDelete)}
+        entry={toDelete}
         onClose={() => setToDelete(null)}
         onConfirm={confirmDelete}
         busy={busy}

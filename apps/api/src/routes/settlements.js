@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { prisma } from '../db.js';
 import { asyncHandler, notFound, ok } from '../errors.js';
-import { createSettlement, fetchEntries, getPartnerBalance } from '../ledger.js';
+import { createSettlement, fetchEntries, getActiveDashboard, getPartnerBalance } from '../ledger.js';
 import { parseDate } from '../dates.js';
 import { money, parseAmount } from '../money.js';
 import { assertUuidParam } from '../partner.js';
-import { settlementJson } from '../serialize.js';
+import { dashboardJson, settlementJson } from '../serialize.js';
 import { settlementCreateSchema, validate } from '../schemas.js';
 
 export const settlementsRouter = Router();
@@ -23,7 +23,7 @@ settlementsRouter.get('/', asyncHandler(async (req, res) => {
 }));
 
 settlementsRouter.get('/current', asyncHandler(async (req, res) => {
-  const balance = await getPartnerBalance(req.partnerId);
+  const balance = await getPartnerBalance(req.partnerId, undefined, { partner: req.partner });
   ok(res, {
     partnerId: req.partnerId,
     balance: money(balance),
@@ -64,9 +64,10 @@ settlementsRouter.post('/', validate(settlementCreateSchema), asyncHandler(async
     periodClosingId: data.periodClosingId ?? null,
     userId: req.user.id,
   });
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
   ok(res, {
     ...settlementJson({ ...row.settlement, entry: row }),
     balanceBefore: money(balanceBefore),
     balanceAfter: money(balanceAfter),
-  }, undefined, created ? 201 : 200);
+  }, { dashboard: dashboardJson(dashboard) }, created ? 201 : 200);
 }));

@@ -41,7 +41,7 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
 
     setBusy(true);
     try {
-      await api('/deliveries', {
+      const result = await api('/deliveries', {
         method: 'POST',
         body: {
           id: idRef.current,
@@ -56,7 +56,7 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
         },
       });
       idRef.current = newEntryId();
-      await onSaved?.();
+      await onSaved?.(result);
       onClose();
     } catch (err) {
       if (err.code === 'PERIOD_CLOSED' && err.details?.earliestAllowedDate) {
@@ -71,15 +71,15 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={labels.addDelivery} footer={
+    <Modal open={open} onClose={busy ? () => {} : onClose} title={labels.addDelivery} footer={
       <div className="flex gap-2">
-        <button type="button" className="btn-secondary flex-1" onClick={onClose}>{labels.cancel}</button>
+        <button type="button" className="btn-secondary flex-1" onClick={onClose} disabled={busy}>{labels.cancel}</button>
         <button form="delivery-form" type="submit" className="btn-primary flex-[2]" disabled={busy}>{busy ? labels.loading : labels.save}</button>
       </div>
     }>
       <form id="delivery-form" onSubmit={submit} className="space-y-4">
         <Field label={labels.date}>
-          <input className="input" type="date" value={date} max={todayISO()} onChange={(event) => setDate(event.target.value)} />
+          <input className="input" type="date" value={date} max={todayISO()} disabled={busy} onChange={(event) => setDate(event.target.value)} />
         </Field>
         <Field label={labels.quantity}>
           <input
@@ -88,12 +88,13 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
             inputMode="numeric"
             value={quantity}
             placeholder="0"
+            disabled={busy}
             onChange={(event) => setQuantity(normalizeQuantityInput(event.target.value))}
           />
         </Field>
-        <AmountField label={labels.productValue} value={amount} onChange={setAmount} />
+        <AmountField label={labels.productValue} value={amount} onChange={setAmount} disabled={busy} />
         <Field label={labels.note}>
-          <textarea className="input min-h-[70px] py-2" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+          <textarea className="input min-h-[70px] py-2" value={note} maxLength={500} disabled={busy} onChange={(event) => setNote(event.target.value)} />
         </Field>
         {warning && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{warning}</p>}
         <InlineError message={error} />

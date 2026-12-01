@@ -7,7 +7,6 @@ import { PartnerProvider } from './partners.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
-import ProductsPage from './pages/ProductsPage.jsx';
 import DeliveriesPage from './pages/DeliveriesPage.jsx';
 import SettlementsPage from './pages/SettlementsPage.jsx';
 import ClosingsPage from './pages/ClosingsPage.jsx';
@@ -35,7 +34,6 @@ export default function App() {
             <Route path="history" element={<HistoryPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="tools" element={<Navigate to="/reports" replace />} />
-            <Route path="products" element={<ProductsPage />} />
             <Route path="deliveries" element={<DeliveriesPage />} />
             <Route path="settlements" element={<SettlementsPage />} />
             <Route path="closings" element={<ClosingsPage />} />

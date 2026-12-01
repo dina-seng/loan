@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { prisma } from '../db.js';
 import { asyncHandler, notFound, ok } from '../errors.js';
-import { createEntry, fetchEntries, voidEntry } from '../ledger.js';
+import { createEntry, fetchEntries, getActiveDashboard, voidEntry } from '../ledger.js';
 import { parseAmount } from '../money.js';
 import { parseDate } from '../dates.js';
 import { assertUuidParam } from '../partner.js';
-import { entryJson } from '../serialize.js';
+import { dashboardJson, entryJson } from '../serialize.js';
 import { lendingCreateSchema, validate, voidSchema } from '../schemas.js';
 
 export const lendingRouter = Router();
@@ -42,14 +42,17 @@ lendingRouter.post('/', validate(lendingCreateSchema), asyncHandler(async (req, 
     reference: data.reference,
     userId: req.user.id,
   });
-  ok(res, entryJson(row), undefined, created ? 201 : 200);
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, entryJson(row), { dashboard: dashboardJson(dashboard) }, created ? 201 : 200);
 }));
 
 lendingRouter.post('/:id/void', validate(voidSchema), asyncHandler(async (req, res) => {
-  ok(res, entryJson(await voidEntry({
+  const updated = await voidEntry({
     partnerId: req.partnerId,
     id: assertUuidParam(req.params.id),
     reason: req.valid.reason,
     userId: req.user.id,
-  })));
+  });
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, entryJson(updated), { dashboard: dashboardJson(dashboard) });
 }));

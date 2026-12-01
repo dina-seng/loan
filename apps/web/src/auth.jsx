@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
+import { clearAllCache } from './cache.js';
 
 const AuthContext = createContext(null);
 
@@ -19,13 +20,16 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // The login response already carries the user: no extra /auth/me round trip.
   const login = useCallback(async (username, password) => {
-    await api('/auth/login', { method: 'POST', body: { username, password } });
-    return refresh();
-  }, [refresh]);
+    const { data } = await api('/auth/login', { method: 'POST', body: { username, password } });
+    setState({ loading: false, user: data.user });
+    return data.user;
+  }, []);
 
   const logout = useCallback(async () => {
     try { await api('/auth/logout', { method: 'POST' }); } finally {
+      clearAllCache();
       setState({ loading: false, user: null });
     }
   }, []);

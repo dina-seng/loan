@@ -71,14 +71,14 @@ export function Field({ label, hint, children, className = '' }) {
   );
 }
 
-export function AmountField({ label, value, onChange, placeholder = '0', hint }) {
+export function AmountField({ label, value, onChange, placeholder = '0', hint, disabled = false }) {
   return (
     <Field label={label} hint={hint}>
       <div className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{RIER}</span>
         <input
           className="input amount pl-8 text-right" inputMode="numeric" autoComplete="off"
-          value={value} placeholder={placeholder}
+          value={value} placeholder={placeholder} disabled={disabled}
           onChange={(event) => onChange(normalizeAmountInput(event.target.value))}
         />
       </div>
@@ -93,7 +93,7 @@ export function SummaryCard({ label, amount, icon: Icon, accent = 'text-brand-70
         {Icon && <Icon className={`h-4 w-4 shrink-0 ${accent}`} />}
         <p className="truncate text-[11px] font-bold leading-tight text-slate-500 sm:text-xs">{label}</p>
       </div>
-      <p className={`amount truncate text-base font-extrabold sm:text-xl ${accent}`}>{formatMoney(amount)}</p>
+      <p className={`amount min-w-0 break-words text-[13px] font-extrabold leading-tight sm:text-xl ${accent}`}>{formatMoney(amount)}</p>
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function BalanceCard({ balance, direction, compact = false }) {
         <span className={`h-2.5 w-2.5 rounded-full ${tone.dot}`} />
         <p className="text-xs font-bold text-slate-600 sm:text-sm">{labels.balanceHeadline}</p>
       </div>
-      <p className={`amount mt-1 break-all text-3xl font-extrabold leading-tight sm:text-5xl ${tone.text}`} data-testid="balance-amount">{formatPositive(balance)}</p>
+      <p className={`amount mt-1 min-w-0 break-words text-[1.75rem] font-extrabold leading-tight sm:text-5xl ${tone.text}`} data-testid="balance-amount">{formatPositive(balance)}</p>
       <p className={`mt-2 text-sm font-bold sm:text-base ${tone.text}`} data-testid="balance-message">{message}</p>
     </section>
   );

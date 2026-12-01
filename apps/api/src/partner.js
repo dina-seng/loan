@@ -1,7 +1,40 @@
+import { config } from './config.js';
 import { prisma } from './db.js';
 import { asyncHandler, badRequest, notFound } from './errors.js';
 
 export const DEFAULT_PARTNER_ID = '00000000-0000-4000-8000-000000000001';
+
+/**
+ * Short-lived partner cache. Every financial request is partner-scoped, so a
+ * findUnique on each request is pure overhead. Cached rows are only used for
+ * read-only middleware context; financial writes still load the partner inside
+ * their transaction. Entries are invalidated whenever a partner is changed.
+ */
+const PARTNER_CACHE_TTL_MS = 60_000;
+const partnerCache = new Map();
+
+export function invalidatePartner(partnerId) {
+  partnerCache.delete(partnerId);
+}
+
+function getCachedPartner(id) {
+  if (config.nodeEnv === 'test') return null;
+  const entry = partnerCache.get(id);
+  if (!entry) return null;
+  if (entry.cachedUntil <= Date.now()) {
+    partnerCache.delete(id);
+    return null;
+  }
+  return entry.partner;
+}
+
+function setCachedPartner(partner) {
+  if (config.nodeEnv === 'test') return;
+  if (partnerCache.size >= 500) {
+    partnerCache.delete(partnerCache.keys().next().value);
+  }
+  partnerCache.set(partner.id, { partner, cachedUntil: Date.now() + PARTNER_CACHE_TTL_MS });
+}
 
 /** One canonical spelling: trimmed, single spaces, Unicode-normalized. */
 export function normalizePartnerName(value) {
@@ -32,8 +65,9 @@ export function resolvePartnerId(req) {
 /** Any authenticated user may read and write for any partner. */
 export const partnerRequired = asyncHandler(async (req, _res, next) => {
   const id = resolvePartnerId(req);
-  const partner = await prisma.partner.findUnique({ where: { id } });
+  const partner = getCachedPartner(id) || await prisma.partner.findUnique({ where: { id } });
   if (!partner) throw notFound();
+  setCachedPartner(partner);
   req.partnerId = partner.id;
   req.partner = partner;
   next();

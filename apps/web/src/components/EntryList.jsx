@@ -58,7 +58,7 @@ function Row({ entry, onDelete }) {
         {entry.voidReason && <p className="mt-1 text-[11px] text-slate-500">{entry.voidReason}</p>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className={`amount whitespace-nowrap font-extrabold ${visuals.amountColor}`}>
+        <span className={`amount max-w-full break-words text-right text-xs font-extrabold sm:text-sm ${visuals.amountColor}`}>
           {visuals.sign}{formatPositive(entry.amount)}
         </span>
         {onDelete && !entry.voidedAt && (
