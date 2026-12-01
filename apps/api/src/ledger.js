@@ -464,23 +464,34 @@ export async function createDelivery({ id, partnerId, date, note, reference, ite
           if (!product) throw badRequest('PRODUCT_NOT_FOUND', { [`items.${index}.productId`]: 'រកមិនឃើញទំនិញនេះទេ' });
         }
         const quantity = parseQuantity(item.quantity, `items.${index}.quantity`);
-        const unitPrice = item.unitPrice !== undefined && item.unitPrice !== null
-          ? parseAmount(item.unitPrice, { field: `items.${index}.unitPrice`, allowZero: true })
-          : (product?.defaultUnitPrice == null ? null : BigInt(product.defaultUnitPrice));
-        if (unitPrice === null) {
-          throw badRequest('VALIDATION_ERROR', { [`items.${index}.unitPrice`]: 'សូមបញ្ចូលតម្លៃឯកតា' });
+        if (quantity.scaled % 1000n !== 0n) {
+          throw badRequest('VALIDATION_ERROR', { [`items.${index}.quantity`]: 'សូមបញ្ចូលបរិមាណជាលេខគត់' });
         }
-        const productName = product?.name || String(item.productName || '').trim();
-        if (!productName) {
-          throw badRequest('VALIDATION_ERROR', { [`items.${index}.productName`]: 'សូមបញ្ចូលឈ្មោះទំនិញ' });
+        const rawLineTotal = item.lineTotal ?? item.amount ?? null;
+        let unitPrice;
+        let lineTotal;
+        if (rawLineTotal !== null && rawLineTotal !== undefined) {
+          lineTotal = parseAmount(rawLineTotal, { field: `items.${index}.lineTotal`, allowZero: true });
+          unitPrice = item.unitPrice !== undefined && item.unitPrice !== null
+            ? parseAmount(item.unitPrice, { field: `items.${index}.unitPrice`, allowZero: true })
+            : 0n;
+        } else {
+          unitPrice = item.unitPrice !== undefined && item.unitPrice !== null
+            ? parseAmount(item.unitPrice, { field: `items.${index}.unitPrice`, allowZero: true })
+            : (product?.defaultUnitPrice == null ? null : BigInt(product.defaultUnitPrice));
+          if (unitPrice === null) {
+            throw badRequest('VALIDATION_ERROR', { [`items.${index}.lineTotal`]: 'សូមបញ្ចូលប្រាក់នៃទំនិញ' });
+          }
+          lineTotal = lineTotalFromScaled(quantity.scaled, unitPrice);
         }
+        const productName = product?.name || String(item.productName || '').trim() || 'ទំនិញ';
         computed.push({
           productId: product?.id ?? null,
           productName,
           unit: product?.unit ?? item.unit ?? null,
-          quantity: quantity.decimal,
+          quantity: (quantity.scaled / 1000n).toString(),
           unitPrice,
-          lineTotal: lineTotalFromScaled(quantity.scaled, unitPrice),
+          lineTotal,
           sortOrder: index,
           note: item.note ?? null,
         });

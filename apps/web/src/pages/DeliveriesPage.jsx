@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { usePartner } from '../partners.jsx';
 import { EmptyState, InlineError, PageHeader } from '../components/Ui.jsx';
 import DeliveryModal from '../components/DeliveryModal.jsx';
-import { formatDate } from '../utils/money.js';
+import { formatDate, formatQuantity } from '../utils/money.js';
 
 export default function DeliveriesPage() {
   const { partner } = usePartner();
@@ -45,7 +45,7 @@ export default function DeliveriesPage() {
               <ul className="mt-2 space-y-1">
                 {(row.deliveryItems || []).map((item) => (
                   <li key={item.id} className="flex justify-between gap-2 text-xs text-slate-700">
-                    <span className="truncate">{item.productName} × {item.quantity}</span>
+                    <span className="truncate">{item.productName} × {formatQuantity(item.quantity)}</span>
                     <span className="shrink-0 amount">{RIER}{item.lineTotal}</span>
                   </li>
                 ))}

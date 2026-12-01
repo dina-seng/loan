@@ -1,5 +1,5 @@
 import { labels } from '../strings.km.js';
-import { formatDate, formatMoney, formatMonth, formatPositive, monthKey, transactionVisuals } from '../utils/money.js';
+import { formatDate, formatMoney, formatMonth, formatPositive, formatQuantity, monthKey, transactionVisuals } from '../utils/money.js';
 import { EmptyState } from './Ui.jsx';
 
 const typeLabel = {
@@ -40,8 +40,10 @@ function Row({ entry, onDelete }) {
             {items.map((item, idx) => (
               <p key={item.id || idx} className="truncate text-xs text-slate-600" title={item.productName}>
                 <span className="font-medium text-slate-700">{item.productName}</span>
-                {item.quantity && item.unitPrice ? (
-                  <span className="text-slate-500 font-normal"> ({item.quantity} × {formatMoney(item.unitPrice)})</span>
+                {item.quantity && item.unitPrice && item.unitPrice !== '0' ? (
+                  <span className="text-slate-500 font-normal"> ({formatQuantity(item.quantity)} × {formatMoney(item.unitPrice)})</span>
+                ) : item.quantity ? (
+                  <span className="text-slate-500 font-normal"> ({formatQuantity(item.quantity)}{item.lineTotal ? ` · ${formatMoney(item.lineTotal)}` : ''})</span>
                 ) : null}
               </p>
             ))}
