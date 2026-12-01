@@ -32,7 +32,7 @@ reportsRouter.get('/transactions.csv', asyncHandler(async (req, res) => {
     return [
       toISODate(row.entryDate), row.type, row.amount.toString(), row.note || '', row.reference || '',
       row.voidedAt ? toBusinessDate(row.voidedAt) : '',
-      item?.productName || '', item?.quantity?.toString?.() || '', item?.unitPrice?.toString?.() || '',
+      item?.productName || '', item?.quantity != null ? String(Math.round(Number(item.quantity))) : '', item?.unitPrice?.toString?.() || '',
       item?.lineTotal?.toString?.() || '', settlement?.direction || '', settlement?.status || '',
       settlement?.balanceAfter?.toString?.() || '',
     ].map(csvCell).join(',');

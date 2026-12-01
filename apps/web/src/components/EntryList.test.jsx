@@ -61,6 +61,19 @@ describe('EntryList', () => {
     render(<EntryList entries={[]} />);
     expect(screen.getByText(labels.noData)).toBeInTheDocument();
   });
+
+  it('formats delivery item quantities as whole integers with comma grouping (no .000)', () => {
+    const deliveryWithDecimals = entry('p1', 'PRODUCT', '2026-11-27', '2718000', {
+      deliveryItems: [
+        { id: 'i1', productName: 'ស្បោង', quantity: '755.000', unitPrice: '3600', lineTotal: '2718000' },
+        { id: 'i2', productName: 'ទំនិញ', quantity: '1250.000', unitPrice: '0', lineTotal: '45000' },
+      ],
+    });
+    render(<EntryList entries={[deliveryWithDecimals]} />);
+    expect(screen.getByText('(755 × ៛3,600)')).toBeInTheDocument();
+    expect(screen.getByText('(1,250 · ៛45,000)')).toBeInTheDocument();
+    expect(screen.queryByText(/\.000/)).toBeNull();
+  });
 });
 
 describe('ConfirmDialog', () => {

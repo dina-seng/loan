@@ -58,7 +58,7 @@ const mockReportData = {
       reference: null,
       voidedAt: null,
       deliveryItems: [
-        { id: 'i1', productName: 'ស្បោង', quantity: '10', unitPrice: '30000', lineTotal: '300000' },
+        { id: 'i1', productName: 'ស្បោង', quantity: '1250.000', unitPrice: '30000', lineTotal: '300000' },
       ],
       settlement: null,
     },
@@ -103,7 +103,8 @@ describe('ReportsPage', () => {
     // Check entries
     expect(screen.getByText('ខ្ចីទិញសម្ភារៈ')).toBeInTheDocument();
     expect(screen.getByText('ស្បោង')).toBeInTheDocument();
-    expect(screen.getByText('(10 × ៛30,000)')).toBeInTheDocument();
+    expect(screen.getByText('(1,250 × ៛30,000)')).toBeInTheDocument();
+    expect(screen.queryByText(/\.000/)).toBeNull();
   });
 
   it('hides opening balance subtitle when openingBalance is 0', async () => {

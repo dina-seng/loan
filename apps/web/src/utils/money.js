@@ -8,13 +8,22 @@ export function normalizeAmountInput(value) {
     .replace(/[^\d]/g, '');
 }
 
-/** Khmer-aware quantity input: digits plus at most one decimal separator. */
+/** Khmer-aware integer quantity input: strips decimal points and non-digits. */
 export function normalizeQuantityInput(value) {
-  const digits = normalizeAmountInput(value);
-  const firstDot = String(value ?? '').indexOf('.');
-  if (firstDot < 0) return digits;
-  const [whole, fraction = ''] = String(value).split('.');
-  return `${normalizeAmountInput(whole)}.${normalizeAmountInput(fraction).slice(0, 3)}`;
+  return normalizeAmountInput(value);
+}
+
+/** Format a quantity as a whole integer with comma grouping (never shows decimals). */
+export function formatQuantity(value) {
+  const normalized = String(value ?? '')
+    .replace(/[០-៩]/g, (digit) => khmerDigits[digit])
+    .replace(/,/g, '')
+    .trim();
+  if (!normalized) return '0';
+  if (/^-?\d+$/.test(normalized)) return formatNumber(normalized);
+  const numeric = Number(normalized);
+  if (!Number.isFinite(numeric)) return '0';
+  return formatNumber(String(Math.round(numeric)));
 }
 
 /** Exact grouped digits; never goes through Number, so huge BigInt amounts stay correct. */

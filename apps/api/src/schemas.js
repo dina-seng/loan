@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parseDate } from './dates.js';
 import { AppError } from './errors.js';
+import { normalizeDigits } from './money.js';
 
 const dateString = z.string().refine((value) => {
   try { parseDate(value); return true; } catch { return false; }
@@ -13,10 +14,18 @@ const amountString = z.union([
   z.number().int(),
 ]);
 
-const quantityString = z.union([
-  z.string().trim().min(1).max(20),
-  z.number(),
-]);
+const quantityInteger = z.preprocess((value) => {
+  if (typeof value === 'string') {
+    const normalized = normalizeDigits(value).trim().replace(/[\s,]/g, '');
+    if (!normalized) return NaN;
+    return Number(normalized);
+  }
+  if (typeof value === 'number') return value;
+  return NaN;
+}, z.number({ invalid_type_error: 'សូមបញ្ចូលបរិមាណជាលេខគត់' })
+  .int('សូមបញ្ចូលបរិមាណជាលេខគត់')
+  .positive('ចំនួនត្រូវធំជាង ០')
+  .max(999999999999999, 'បរិមាណធំពេក'));
 
 const note = z.string().trim().max(500).optional().nullable().transform((v) => v || null);
 const reference = z.string().trim().min(1).max(80).optional().nullable().transform((v) => v || null);
@@ -85,12 +94,11 @@ const deliveryItemSchema = z.object({
   productId: uuid.optional().nullable(),
   productName: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
   unit: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
-  quantity: quantityString,
+  quantity: quantityInteger,
   unitPrice: amountString.optional().nullable(),
+  lineTotal: amountString.optional().nullable(),
+  amount: amountString.optional().nullable(),
   note: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
-}).refine((value) => Boolean(value.productId || value.productName), {
-  message: 'សូមជ្រើសរើស ឬបញ្ចូលឈ្មោះទំនិញ',
-  path: ['productName'],
 });
 
 export const deliveryCreateSchema = z.object({
