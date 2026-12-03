@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, newEntryId } from '../api.js';
 import { closedPeriodMessage, labels, errorMessage } from '../strings.km.js';
 import { normalizeAmountInput, todayISO } from '../utils/money.js';
-import { Field, InlineError, Modal } from './Ui.jsx';
+import { AmountField, Field, InlineError, Modal } from './Ui.jsx';
 
 /** A payment in either direction: full balance or an exact partial amount. */
 export default function SettlementModal({ open, onClose, firstOpenDate, onSaved }) {
@@ -94,14 +94,12 @@ export default function SettlementModal({ open, onClose, firstOpenDate, onSaved 
             <option value="DAD_TO_PARTNER">{labels.dadToPartner}</option>
           </select>
         </Field>
-        <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+        <label className="flex items-center gap-2 text-base font-medium text-slate-700">
           <input type="checkbox" checked={fullBalance} onChange={(event) => setFullBalance(event.target.checked)} />
           {labels.fullBalance}
         </label>
         {!fullBalance && (
-          <Field label={labels.amount}>
-            <input className="input amount text-right" inputMode="numeric" value={amount} placeholder="0" onChange={(event) => setAmount(normalizeAmountInput(event.target.value))} />
-          </Field>
+          <AmountField label={labels.amount} value={amount} onChange={setAmount} />
         )}
         <Field label={labels.method}>
           <select className="input" value={method} onChange={(event) => setMethod(event.target.value)}>

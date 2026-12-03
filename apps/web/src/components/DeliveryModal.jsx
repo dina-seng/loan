@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, newEntryId } from '../api.js';
 import { closedPeriodMessage, labels, errorMessage } from '../strings.km.js';
 import { normalizeAmountInput, normalizeQuantityInput, todayISO } from '../utils/money.js';
-import { Field, InlineError, Modal } from './Ui.jsx';
+import { AmountField, Field, InlineError, Modal, QuantityField } from './Ui.jsx';
 
 const emptyLine = () => ({ productId: '', productName: '', unit: '', quantity: '', unitPrice: '', note: '' });
 
@@ -83,7 +83,12 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
     if (!date) return setError(labels.dateRequired);
     if (!lines.length) return setError(labels.linesRequired);
     if (lines.some((line) => !line.productId)) return setError(labels.productRequired);
-    if (lines.some((line) => !line.quantity)) return setError(labels.quantityRequired);
+    const normalizedLines = lines.map((line) => ({
+      ...line,
+      cleanQuantity: normalizeQuantityInput(line.quantity).replace(/\.$/, ''),
+      cleanUnitPrice: line.unitPrice ? normalizeAmountInput(line.unitPrice) : null,
+    }));
+    if (normalizedLines.some((line) => !line.cleanQuantity)) return setError(labels.quantityRequired);
 
     setBusy(true);
     try {
@@ -93,11 +98,11 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
           id: idRef.current,
           deliveryDate: date,
           note: note || null,
-          items: lines.map((line) => ({
+          items: normalizedLines.map((line) => ({
             productId: line.productId,
             unit: line.unit || null,
-            quantity: normalizeQuantityInput(line.quantity),
-            unitPrice: line.unitPrice ? normalizeAmountInput(line.unitPrice) : null,
+            quantity: line.cleanQuantity,
+            unitPrice: line.cleanUnitPrice,
             note: line.note || null,
           })),
         },
@@ -132,8 +137,8 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
         <div className="space-y-3">
           {lines.map((line, index) => (
             <div key={index} className="rounded-2xl border border-slate-200 p-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
                   <Field label={labels.selectProduct}>
                     <select className="input" value={line.productId} onChange={(event) => chooseProduct(index, event.target.value)}>
                       <option value="">{labels.selectProduct}</option>
@@ -142,17 +147,21 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
                       ))}
                     </select>
                   </Field>
-                  <button type="button" className="mt-1 text-xs font-bold text-brand-700 underline"
+                  <button type="button" className="mt-1.5 text-sm font-semibold text-brand-700 underline"
                     onClick={() => { setProductFormIndex(index); setNewProduct({ name: '' }); setProductError(''); }}>
                     {labels.addProduct}
                   </button>
                 </div>
-                <Field label={labels.quantity}>
-                  <input className="input" inputMode="decimal" value={line.quantity} placeholder="0" onChange={(event) => updateLine(index, { quantity: normalizeQuantityInput(event.target.value) })} />
-                </Field>
-                <Field label={labels.unitPrice}>
-                  <input className="input" inputMode="numeric" value={line.unitPrice} placeholder="0" onChange={(event) => updateLine(index, { unitPrice: normalizeAmountInput(event.target.value) })} />
-                </Field>
+                <QuantityField
+                  label={labels.quantity}
+                  value={line.quantity}
+                  onChange={(quantity) => updateLine(index, { quantity })}
+                />
+                <AmountField
+                  label={labels.unitPrice}
+                  value={line.unitPrice}
+                  onChange={(unitPrice) => updateLine(index, { unitPrice })}
+                />
               </div>
 
               {productFormIndex === index && (
@@ -171,7 +180,7 @@ export default function DeliveryModal({ open, onClose, firstOpenDate, onSaved })
               )}
 
               {lines.length > 1 && (
-                <button type="button" className="mt-2 text-xs font-bold text-red-600 underline" onClick={() => setLines((prev) => prev.filter((_, i) => i !== index))}>
+                <button type="button" className="mt-2 text-sm font-semibold text-red-600 underline" onClick={() => setLines((prev) => prev.filter((_, i) => i !== index))}>
                   {labels.removeLine}
                 </button>
               )}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, newEntryId } from '../api.js';
 import { labels, errorMessage, RIER } from '../strings.km.js';
 import { useToast } from '../components/Toast.jsx';
-import { ConfirmDialog, EmptyState, Field, InlineError, Modal, PageHeader } from '../components/Ui.jsx';
+import { AmountField, ConfirmDialog, EmptyState, Field, InlineError, Modal, PageHeader } from '../components/Ui.jsx';
 import { normalizeAmountInput } from '../utils/money.js';
 
 const emptyForm = () => ({ id: null, name: '', unit: '', defaultUnitPrice: '', note: '' });
@@ -112,9 +112,11 @@ export default function ProductsPage() {
           <Field label={labels.unit}>
             <input className="input" value={form?.unit || ''} maxLength={40} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
           </Field>
-          <Field label={labels.defaultUnitPrice}>
-            <input className="input amount text-right" inputMode="numeric" value={form?.defaultUnitPrice || ''} placeholder="0" onChange={(event) => setForm({ ...form, defaultUnitPrice: normalizeAmountInput(event.target.value) })} />
-          </Field>
+          <AmountField
+            label={labels.defaultUnitPrice}
+            value={form?.defaultUnitPrice || ''}
+            onChange={(defaultUnitPrice) => setForm({ ...form, defaultUnitPrice })}
+          />
           <Field label={labels.note}>
             <textarea className="input min-h-[70px] py-2" value={form?.note || ''} maxLength={500} onChange={(event) => setForm({ ...form, note: event.target.value })} />
           </Field>

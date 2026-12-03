@@ -17,6 +17,27 @@ export function normalizeQuantityInput(value) {
   return `${normalizeAmountInput(whole)}.${normalizeAmountInput(fraction).slice(0, 3)}`;
 }
 
+/** Live comma formatting for integer KHR amount inputs (keeps empty string empty). */
+export function formatAmountInput(value) {
+  const digits = normalizeAmountInput(value);
+  if (!digits) return '';
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** Live comma formatting for quantity inputs (preserves trailing dot and up to 3 decimals). */
+export function formatQuantityInput(value) {
+  const normalized = normalizeQuantityInput(value);
+  if (!normalized) return '';
+  const dotIndex = normalized.indexOf('.');
+  if (dotIndex < 0) {
+    return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  const whole = normalized.slice(0, dotIndex);
+  const fraction = normalized.slice(dotIndex + 1);
+  const formattedWhole = whole ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
+  return `${formattedWhole}.${fraction}`;
+}
+
 /** Exact grouped digits; never goes through Number, so huge BigInt amounts stay correct. */
 export function formatNumber(value) {
   let digits = String(value ?? '').trim();

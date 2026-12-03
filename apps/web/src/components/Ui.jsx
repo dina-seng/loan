@@ -1,6 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { RIER, labels } from '../strings.km.js';
-import { balanceTone, formatMoney, formatPositive, normalizeAmountInput } from '../utils/money.js';
+import {
+  balanceTone, formatAmountInput, formatMoney, formatPositive, formatQuantityInput,
+  normalizeAmountInput, normalizeQuantityInput,
+} from '../utils/money.js';
 import { AlertCircleIcon, XIcon } from './Icons.jsx';
 
 export function PageHeader({ title, subtitle, action }) {
@@ -71,17 +74,111 @@ export function Field({ label, hint, children, className = '' }) {
   );
 }
 
-export function AmountField({ label, value, onChange, placeholder = '0', hint }) {
+function countSignificantChars(text, allowDecimal) {
+  const pattern = allowDecimal ? /[\d០-៩.]/ : /[\d០-៩]/;
+  let count = 0;
+  for (const ch of text) {
+    if (pattern.test(ch)) count += 1;
+  }
+  return count;
+}
+
+function caretPositionForCount(formatted, targetCount, allowDecimal) {
+  if (targetCount <= 0) return 0;
+  const pattern = allowDecimal ? /[\d.]/ : /\d/;
+  let count = 0;
+  for (let i = 0; i < formatted.length; i += 1) {
+    if (pattern.test(formatted[i])) {
+      count += 1;
+      if (count === targetCount) return i + 1;
+    }
+  }
+  return formatted.length;
+}
+
+function FormattedNumberInput({
+  value,
+  onChange,
+  normalize,
+  format,
+  allowDecimal = false,
+  inputMode = 'numeric',
+  placeholder = '0',
+  className = '',
+  ...props
+}) {
+  const inputRef = useRef(null);
+  const pendingCaretRef = useRef(null);
+  const displayValue = format(value);
+
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (pendingCaretRef.current === null || !el || document.activeElement !== el) {
+      pendingCaretRef.current = null;
+      return;
+    }
+    const pos = caretPositionForCount(displayValue, pendingCaretRef.current, allowDecimal);
+    pendingCaretRef.current = null;
+    el.setSelectionRange(pos, pos);
+  }, [displayValue, allowDecimal]);
+
   return (
-    <Field label={label} hint={hint}>
+    <input
+      ref={inputRef}
+      type="text"
+      inputMode={inputMode}
+      autoComplete="off"
+      className={`input amount py-3.5 text-left text-2xl font-semibold ${className}`}
+      value={displayValue}
+      placeholder={placeholder}
+      onChange={(event) => {
+        const raw = event.target.value;
+        const selectionStart = event.target.selectionStart;
+        if (typeof selectionStart === 'number') {
+          pendingCaretRef.current = countSignificantChars(raw.slice(0, selectionStart), allowDecimal);
+        }
+        onChange(normalize(raw));
+      }}
+      {...props}
+    />
+  );
+}
+
+export function AmountField({ label, value, onChange, placeholder = '0', hint }) {
+  const id = useId();
+  return (
+    <div className="block">
+      <label htmlFor={id} className="label">{label}</label>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{RIER}</span>
-        <input
-          className="input amount pl-8 text-right" inputMode="numeric" autoComplete="off"
-          value={value} placeholder={placeholder}
-          onChange={(event) => onChange(normalizeAmountInput(event.target.value))}
+        <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-2xl font-semibold text-slate-500">{RIER}</span>
+        <FormattedNumberInput
+          id={id}
+          value={value}
+          onChange={onChange}
+          normalize={normalizeAmountInput}
+          format={formatAmountInput}
+          inputMode="numeric"
+          placeholder={placeholder}
+          className="pl-10"
         />
       </div>
+      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+    </div>
+  );
+}
+
+export function QuantityField({ label, value, onChange, placeholder = '0', hint }) {
+  return (
+    <Field label={label} hint={hint}>
+      <FormattedNumberInput
+        value={value}
+        onChange={onChange}
+        normalize={normalizeQuantityInput}
+        format={formatQuantityInput}
+        allowDecimal
+        inputMode="decimal"
+        placeholder={placeholder}
+      />
     </Field>
   );
 }

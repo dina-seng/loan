@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  balanceTone, defaultPeriodISO, formatDate, formatMoney, formatMonth, formatNumber, formatPositive,
-  monthKey, monthRangeISO, normalizeAmountInput, todayISO,
+  balanceTone, defaultPeriodISO, formatAmountInput, formatDate, formatMoney, formatMonth,
+  formatNumber, formatPositive, formatQuantityInput, monthKey, monthRangeISO, normalizeAmountInput,
+  todayISO,
 } from './money.js';
 
 describe('Khmer money helpers', () => {
@@ -22,6 +23,18 @@ describe('Khmer money helpers', () => {
   it('accepts Khmer digits, commas and the riel symbol', () => {
     expect(normalizeAmountInput('៛១,២០០,០០០')).toBe('1200000');
     expect(normalizeAmountInput('12.5')).toBe('125');
+  });
+
+  it('formats live amount and quantity inputs with thousand commas', () => {
+    expect(formatAmountInput('')).toBe('');
+    expect(formatAmountInput('2500000')).toBe('2,500,000');
+    expect(formatAmountInput('1,250,000')).toBe('1,250,000');
+    expect(formatAmountInput('១២៥០០០០')).toBe('1,250,000');
+
+    expect(formatQuantityInput('')).toBe('');
+    expect(formatQuantityInput('1500')).toBe('1,500');
+    expect(formatQuantityInput('1500.')).toBe('1,500.');
+    expect(formatQuantityInput('1500.25')).toBe('1,500.25');
   });
 });
 

@@ -19,7 +19,7 @@
 @layer components {
   .card { @apply rounded-2xl border border-slate-200 bg-white shadow-card; }
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary { @apply btn bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900; }
   .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-100; }
@@ -29,7 +29,7 @@
   .input {
     @apply min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-brand-500;
   }
-  .label { @apply mb-1.5 block text-sm font-semibold text-slate-600; }
+  .label { @apply mb-1.5 block text-base font-medium text-slate-700; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold; }
   .amount { @apply tabular-nums tracking-tight; }
 }
