@@ -71,19 +71,20 @@ describe('AmountField & QuantityField', () => {
     expect(onRaw).toHaveBeenLastCalledWith('2500000');
   });
 
-  it('left-aligns quantity inputs and formats thousand separators while preserving decimals', () => {
+  it('left-aligns quantity inputs and formats thousand separators live', () => {
     const onRaw = vi.fn();
     render(<ControlledQuantity onRaw={onRaw} />);
 
     const input = screen.getByLabelText(labels.quantity);
     expect(input).toHaveAttribute('type', 'text');
-    expect(input).toHaveAttribute('inputmode', 'decimal');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
     expect(input.className).toContain('text-left');
     expect(input.className).not.toContain('text-right');
     expect(input.className).toContain('text-2xl');
+    expect(input.className).toContain('py-3.5');
 
-    fireEvent.change(input, { target: { value: '1500.25' } });
-    expect(input.value).toBe('1,500.25');
-    expect(onRaw).toHaveBeenLastCalledWith('1500.25');
+    fireEvent.change(input, { target: { value: '1500' } });
+    expect(input.value).toBe('1,500');
+    expect(onRaw).toHaveBeenLastCalledWith('1500');
   });
 });

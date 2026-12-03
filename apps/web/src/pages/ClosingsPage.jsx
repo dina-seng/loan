@@ -2,38 +2,53 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePartner } from '../partners.jsx';
-import { labels, errorMessage } from '../strings.km.js';
+import { labels } from '../strings.km.js';
 import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyState, Field, InlineError, Modal, PageHeader, SummaryCard } from '../components/Ui.jsx';
-import { formatDate, todayISO } from '../utils/money.js';
+import { formatDate, formatMoney, todayISO } from '../utils/money.js';
 import { BanknoteIcon, PackageIcon } from '../components/Icons.jsx';
 import { ScaleIcon } from '../components/NavIcons.jsx';
+import { setCached, invalidatePartnerPrefix } from '../cache.js';
+import { useSwrResource } from '../useSwrResource.js';
 
 export default function ClosingsPage() {
   const { user } = useAuth();
-  const { partner } = usePartner();
+  const { partner, syncPartnerBalance } = usePartner();
+  const { show } = useToast();
   const isOwner = user?.role === 'OWNER';
-  const [closings, setClosings] = useState([]);
+  const partnerId = partner?.id;
+
   const [range, setRange] = useState({ startDate: todayISO(), endDate: todayISO() });
   const [preview, setPreview] = useState(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const [reopening, setReopening] = useState(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const { show } = useToast();
 
-  const load = useCallback(async () => {
-    try {
-      const { data } = await api('/period-closings');
-      setClosings(data);
-      setError('');
-    } catch (err) {
-      setError(errorMessage(err));
-    }
+  const fetcher = useCallback(async () => {
+    const { data } = await api('/period-closings');
+    return data;
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const onError = useCallback((message, hadData) => {
+    if (hadData) show(message, 'error');
+  }, [show]);
+
+  const { data: closings, error, setError, apply } = useSwrResource(
+    'closings', partnerId, fetcher, { onError },
+  );
+  const rows = closings || [];
+
+  // A preview belongs to one partner and one range; never carry it across.
+  useEffect(() => { setPreview(null); }, [partnerId]);
+
+  const applyDashboard = (next) => {
+    if (!next) return;
+    setCached('dashboard', next, partnerId);
+    syncPartnerBalance?.(partnerId, next);
+    invalidatePartnerPrefix('history', partnerId);
+    invalidatePartnerPrefix('reports', partnerId);
+  };
 
   const showPreview = async () => {
     if (!range.startDate || !range.endDate) return setError(labels.rangeRequired);
@@ -43,7 +58,9 @@ export default function ClosingsPage() {
       setPreview(data);
       setError('');
     } catch (err) {
-      setError(errorMessage(err));
+      const message = err?.message || labels.error;
+      setError(message);
+      show(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -52,13 +69,16 @@ export default function ClosingsPage() {
   const close = async () => {
     setBusy(true);
     try {
-      await api('/period-closings', { method: 'POST', body: range });
+      const { data: closing, meta } = await api('/period-closings', { method: 'POST', body: range });
+      apply([closing, ...rows.filter((item) => item.id !== closing.id)]);
+      applyDashboard(meta?.dashboard);
       show(labels.saved);
       setConfirmClose(false);
       setPreview(null);
-      await load();
     } catch (err) {
-      setError(errorMessage(err));
+      const message = err?.message || labels.error;
+      setError(message);
+      show(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -67,13 +87,18 @@ export default function ClosingsPage() {
   const reopen = async () => {
     setBusy(true);
     try {
-      await api(`/period-closings/${reopening.id}/reopen`, { method: 'POST', body: { reason } });
+      const { data: closing, meta } = await api(`/period-closings/${reopening.id}/reopen`, {
+        method: 'POST', body: { reason },
+      });
+      apply(rows.map((item) => (item.id === closing.id ? closing : item)));
+      applyDashboard(meta?.dashboard);
       show(labels.saved);
       setReopening(null);
       setReason('');
-      await load();
     } catch (err) {
-      setError(errorMessage(err));
+      const message = err?.message || labels.error;
+      setError(message);
+      show(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -88,15 +113,21 @@ export default function ClosingsPage() {
       <section className="card space-y-3 p-3">
         <div className="grid grid-cols-2 gap-2">
           <Field label={labels.periodStart}>
-            <input className="input" type="date" value={range.startDate} onChange={(event) => setRange({ ...range, startDate: event.target.value })} />
+            <input className="input" type="date" value={range.startDate} disabled={busy}
+              onChange={(event) => setRange({ ...range, startDate: event.target.value })} />
           </Field>
           <Field label={labels.periodEnd}>
-            <input className="input" type="date" value={range.endDate} onChange={(event) => setRange({ ...range, endDate: event.target.value })} />
+            <input className="input" type="date" value={range.endDate} disabled={busy}
+              onChange={(event) => setRange({ ...range, endDate: event.target.value })} />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn-secondary" onClick={showPreview} disabled={busy}>{busy ? labels.loading : labels.preview}</button>
-          <button type="button" className="btn-primary" disabled={!isOwner || busy || !preview} onClick={() => setConfirmClose(true)}>{labels.close}</button>
+          <button type="button" className="btn-secondary" onClick={showPreview} disabled={busy}>
+            {busy ? labels.loading : labels.preview}
+          </button>
+          <button type="button" className="btn-primary" disabled={!isOwner || busy || !preview} onClick={() => setConfirmClose(true)}>
+            {labels.close}
+          </button>
         </div>
         {preview && (
           <div className="space-y-2">
@@ -114,9 +145,9 @@ export default function ClosingsPage() {
 
       <section className="mt-5">
         <h3 className="mb-2 text-sm font-extrabold text-slate-800">{labels.closings}</h3>
-        {!closings.length ? <EmptyState message={labels.noClosings} /> : (
+        {!rows.length ? <EmptyState message={labels.noClosings} /> : (
           <div className="space-y-2">
-            {closings.map((closing) => (
+            {rows.map((closing) => (
               <article key={closing.id} className="card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-slate-900">
@@ -127,11 +158,12 @@ export default function ClosingsPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  {labels.balanceHeadline}: {closing.closingBalance} · {labels.closedAt}: {formatDate(closing.closedAt)}
+                  {labels.balanceHeadline}: <span className="amount font-bold">{formatMoney(closing.closingBalance)}</span> · {labels.closedAt}: {formatDate(closing.closedAt)}
                 </p>
                 {closing.note && <p className="mt-1 text-xs text-slate-600">{closing.note}</p>}
                 {closing.status === 'ACTIVE' && (
-                  <button type="button" className="mt-2 text-xs font-bold text-brand-700 underline" disabled={!isOwner}
+                  <button type="button" className="mt-2 text-xs font-bold text-brand-700 underline disabled:opacity-50"
+                    disabled={!isOwner || busy}
                     onClick={() => { setReopening(closing); setReason(''); }}>
                     {labels.reopen}
                   </button>
@@ -145,15 +177,18 @@ export default function ClosingsPage() {
       <ConfirmDialog open={confirmClose} onClose={() => setConfirmClose(false)} onConfirm={close} busy={busy}
         title={labels.close} message={labels.closeConfirm} confirmLabel={labels.close} />
 
-      <Modal open={Boolean(reopening)} onClose={() => setReopening(null)} title={labels.reopen} footer={
+      <Modal open={Boolean(reopening)} onClose={busy ? () => {} : () => setReopening(null)} title={labels.reopen} footer={
         <div className="flex gap-2">
-          <button type="button" className="btn-secondary flex-1" onClick={() => setReopening(null)}>{labels.cancel}</button>
-          <button type="button" className="btn-primary flex-[2]" onClick={reopen} disabled={busy || !reason.trim()}>{busy ? labels.loading : labels.confirm}</button>
+          <button type="button" className="btn-secondary flex-1" disabled={busy} onClick={() => setReopening(null)}>{labels.cancel}</button>
+          <button type="button" className="btn-primary flex-[2]" onClick={reopen} disabled={busy || !reason.trim()}>
+            {busy ? labels.loading : labels.confirm}
+          </button>
         </div>
       }>
         <p className="mb-3 text-sm text-slate-700">{labels.reopenConfirm}</p>
         <Field label={labels.reason}>
-          <textarea className="input min-h-[70px] py-2" value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} />
+          <textarea className="input min-h-[70px] py-2" value={reason} maxLength={300} disabled={busy}
+            onChange={(event) => setReason(event.target.value)} />
         </Field>
         {!reason.trim() && <p className="mt-2 text-xs text-red-600">{labels.reasonRequired}</p>}
       </Modal>

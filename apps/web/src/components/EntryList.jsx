@@ -1,5 +1,5 @@
 import { labels } from '../strings.km.js';
-import { formatDate, formatMoney, formatMonth, formatPositive, monthKey } from '../utils/money.js';
+import { formatDate, formatMoney, formatMonth, formatPositive, formatQuantity, monthKey, transactionVisuals } from '../utils/money.js';
 import { EmptyState } from './Ui.jsx';
 
 const typeLabel = {
@@ -7,13 +7,6 @@ const typeLabel = {
   PRODUCT: labels.product,
   SETTLE_IN: labels.settleIn,
   SETTLE_OUT: labels.settleOut,
-};
-
-const typeStyle = {
-  LEND: 'bg-amber-50 text-amber-800',
-  PRODUCT: 'bg-emerald-50 text-emerald-800',
-  SETTLE_IN: 'bg-sky-50 text-sky-800',
-  SETTLE_OUT: 'bg-violet-50 text-violet-800',
 };
 
 function groupByMonth(entries) {
@@ -31,21 +24,30 @@ function groupByMonth(entries) {
 }
 
 function Row({ entry, onDelete }) {
-  const up = entry.effect === 'INCREASE';
+  const visuals = transactionVisuals(entry.type);
   const items = entry.deliveryItems || [];
   return (
     <article className={`card flex items-start justify-between gap-2 p-3 ${entry.voidedAt ? 'opacity-60' : ''}`}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`chip ${typeStyle[entry.type] || 'bg-slate-100 text-slate-700'}`}>{typeLabel[entry.type] || entry.type}</span>
+          <span className={`chip border ${visuals.badgeClass}`}>{typeLabel[entry.type] || entry.type}</span>
           <time className="text-xs text-slate-500">{formatDate(entry.date)}</time>
           {entry.reference && <span className="text-[10px] text-slate-400">{entry.reference}</span>}
           {entry.voidedAt && <span className="text-[10px] font-bold text-slate-400">{labels.voided}</span>}
         </div>
         {items.length > 0 && (
-          <p className="mt-1 truncate text-xs text-slate-600" title={items.map((item) => item.productName).join(', ')}>
-            {items.map((item) => item.productName).join(', ')}
-          </p>
+          <div className="mt-1 space-y-0.5">
+            {items.map((item, idx) => (
+              <p key={item.id || idx} className="truncate text-xs text-slate-600" title={item.productName}>
+                <span className="font-medium text-slate-700">{item.productName}</span>
+                {item.quantity && item.unitPrice && item.unitPrice !== '0' ? (
+                  <span className="text-slate-500 font-normal"> ({formatQuantity(item.quantity)} × {formatMoney(item.unitPrice)})</span>
+                ) : item.quantity ? (
+                  <span className="text-slate-500 font-normal"> ({formatQuantity(item.quantity)}{item.lineTotal ? ` · ${formatMoney(item.lineTotal)}` : ''})</span>
+                ) : null}
+              </p>
+            ))}
+          </div>
         )}
         {entry.settlement && (
           <p className="mt-1 text-xs text-slate-600">
@@ -56,8 +58,8 @@ function Row({ entry, onDelete }) {
         {entry.voidReason && <p className="mt-1 text-[11px] text-slate-500">{entry.voidReason}</p>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className={`amount whitespace-nowrap font-extrabold ${up ? 'text-amber-800' : 'text-emerald-700'}`}>
-          {up ? '+' : '−'}{formatPositive(entry.amount)}
+        <span className={`amount max-w-full break-words text-right text-xs font-extrabold sm:text-sm ${visuals.amountColor}`}>
+          {visuals.sign}{formatPositive(entry.amount)}
         </span>
         {onDelete && !entry.voidedAt && (
           <button type="button" onClick={() => onDelete(entry)} className="text-xs font-bold text-red-600 underline">{labels.delete}</button>

@@ -6,8 +6,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import { PartnerProvider } from './partners.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
-import ToolsPage from './pages/ToolsPage.jsx';
-import ProductsPage from './pages/ProductsPage.jsx';
+import ReportsPage from './pages/ReportsPage.jsx';
 import DeliveriesPage from './pages/DeliveriesPage.jsx';
 import SettlementsPage from './pages/SettlementsPage.jsx';
 import ClosingsPage from './pages/ClosingsPage.jsx';
@@ -33,8 +32,8 @@ export default function App() {
           <Route element={<ProtectedLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="history" element={<HistoryPage />} />
-            <Route path="tools" element={<ToolsPage />} />
-            <Route path="products" element={<ProductsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="tools" element={<Navigate to="/reports" replace />} />
             <Route path="deliveries" element={<DeliveriesPage />} />
             <Route path="settlements" element={<SettlementsPage />} />
             <Route path="closings" element={<ClosingsPage />} />

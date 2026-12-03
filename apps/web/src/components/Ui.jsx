@@ -144,7 +144,7 @@ function FormattedNumberInput({
   );
 }
 
-export function AmountField({ label, value, onChange, placeholder = '0', hint }) {
+export function AmountField({ label, value, onChange, placeholder = '0', hint, disabled = false }) {
   const id = useId();
   return (
     <div className="block">
@@ -159,6 +159,7 @@ export function AmountField({ label, value, onChange, placeholder = '0', hint })
           format={formatAmountInput}
           inputMode="numeric"
           placeholder={placeholder}
+          disabled={disabled}
           className="pl-10"
         />
       </div>
@@ -167,19 +168,24 @@ export function AmountField({ label, value, onChange, placeholder = '0', hint })
   );
 }
 
-export function QuantityField({ label, value, onChange, placeholder = '0', hint }) {
+export function QuantityField({ label, value, onChange, placeholder = '0', hint, disabled = false, step }) {
+  const id = useId();
   return (
-    <Field label={label} hint={hint}>
+    <div className="block">
+      <label htmlFor={id} className="label">{label}</label>
       <FormattedNumberInput
+        id={id}
         value={value}
         onChange={onChange}
         normalize={normalizeQuantityInput}
         format={formatQuantityInput}
-        allowDecimal
-        inputMode="decimal"
+        inputMode="numeric"
         placeholder={placeholder}
+        disabled={disabled}
+        step={step}
       />
-    </Field>
+      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+    </div>
   );
 }
 
@@ -190,7 +196,7 @@ export function SummaryCard({ label, amount, icon: Icon, accent = 'text-brand-70
         {Icon && <Icon className={`h-4 w-4 shrink-0 ${accent}`} />}
         <p className="truncate text-[11px] font-bold leading-tight text-slate-500 sm:text-xs">{label}</p>
       </div>
-      <p className={`amount truncate text-base font-extrabold sm:text-xl ${accent}`}>{formatMoney(amount)}</p>
+      <p className={`amount min-w-0 break-words text-[13px] font-extrabold leading-tight sm:text-xl ${accent}`}>{formatMoney(amount)}</p>
     </div>
   );
 }
@@ -206,7 +212,7 @@ export function BalanceCard({ balance, direction, compact = false }) {
         <span className={`h-2.5 w-2.5 rounded-full ${tone.dot}`} />
         <p className="text-xs font-bold text-slate-600 sm:text-sm">{labels.balanceHeadline}</p>
       </div>
-      <p className={`amount mt-1 break-all text-3xl font-extrabold leading-tight sm:text-5xl ${tone.text}`} data-testid="balance-amount">{formatPositive(balance)}</p>
+      <p className={`amount mt-1 min-w-0 break-words text-[1.75rem] font-extrabold leading-tight sm:text-5xl ${tone.text}`} data-testid="balance-amount">{formatPositive(balance)}</p>
       <p className={`mt-2 text-sm font-bold sm:text-base ${tone.text}`} data-testid="balance-message">{message}</p>
     </section>
   );

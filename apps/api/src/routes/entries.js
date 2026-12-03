@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { prisma } from '../db.js';
 import { asyncHandler, notFound, ok } from '../errors.js';
-import { createEntry, ENTRY_INCLUDE, fetchEntries, voidEntry } from '../ledger.js';
+import { createEntry, ENTRY_INCLUDE, fetchEntries, getActiveDashboard, voidEntry } from '../ledger.js';
 import { parseAmount } from '../money.js';
 import { parseDate } from '../dates.js';
 import { assertUuidParam } from '../partner.js';
-import { entryJson } from '../serialize.js';
+import { dashboardJson, entryJson } from '../serialize.js';
 import { entryCreateSchema, entryListSchema, validate, voidSchema } from '../schemas.js';
 
 export const entriesRouter = Router();
@@ -74,7 +74,8 @@ entriesRouter.post('/', validate(entryCreateSchema), asyncHandler(async (req, re
     reference: data.reference,
     userId: req.user.id,
   });
-  ok(res, entryJson(row), undefined, created ? 201 : 200);
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, entryJson(row), { dashboard: dashboardJson(dashboard) }, created ? 201 : 200);
 }));
 
 /** Soft delete: the row is kept and excluded from every balance. */
@@ -86,7 +87,8 @@ entriesRouter.post('/:id/void', validate(voidSchema), asyncHandler(async (req, r
     reason: req.valid.reason,
     userId: req.user.id,
   });
-  ok(res, entryJson(updated));
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, entryJson(updated), { dashboard: dashboardJson(dashboard) });
 }));
 
 /** Backwards-compatible alias used by older clients. */

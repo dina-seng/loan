@@ -8,13 +8,22 @@ export function normalizeAmountInput(value) {
     .replace(/[^\d]/g, '');
 }
 
-/** Khmer-aware quantity input: digits plus at most one decimal separator. */
+/** Khmer-aware integer quantity input: strips decimal points and non-digits. */
 export function normalizeQuantityInput(value) {
-  const digits = normalizeAmountInput(value);
-  const firstDot = String(value ?? '').indexOf('.');
-  if (firstDot < 0) return digits;
-  const [whole, fraction = ''] = String(value).split('.');
-  return `${normalizeAmountInput(whole)}.${normalizeAmountInput(fraction).slice(0, 3)}`;
+  return normalizeAmountInput(value);
+}
+
+/** Format a quantity as a whole integer with comma grouping (never shows decimals). */
+export function formatQuantity(value) {
+  const normalized = String(value ?? '')
+    .replace(/[០-៩]/g, (digit) => khmerDigits[digit])
+    .replace(/,/g, '')
+    .trim();
+  if (!normalized) return '0';
+  if (/^-?\d+$/.test(normalized)) return formatNumber(normalized);
+  const numeric = Number(normalized);
+  if (!Number.isFinite(numeric)) return '0';
+  return formatNumber(String(Math.round(numeric)));
 }
 
 /** Live comma formatting for integer KHR amount inputs (keeps empty string empty). */
@@ -24,18 +33,11 @@ export function formatAmountInput(value) {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** Live comma formatting for quantity inputs (preserves trailing dot and up to 3 decimals). */
+/** Live comma formatting for integer quantity inputs (keeps empty string empty). */
 export function formatQuantityInput(value) {
-  const normalized = normalizeQuantityInput(value);
-  if (!normalized) return '';
-  const dotIndex = normalized.indexOf('.');
-  if (dotIndex < 0) {
-    return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
-  const whole = normalized.slice(0, dotIndex);
-  const fraction = normalized.slice(dotIndex + 1);
-  const formattedWhole = whole ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
-  return `${formattedWhole}.${fraction}`;
+  const digits = normalizeQuantityInput(value);
+  if (!digits) return '';
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 /** Exact grouped digits; never goes through Number, so huge BigInt amounts stay correct. */
@@ -106,6 +108,15 @@ export function todayISO() {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/** Shift a yyyy-mm month string by offset months. */
+export function shiftMonthISO(monthStr, offset = 0) {
+  const [year, month] = String(monthStr).slice(0, 7).split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + offset, 1));
+  const y = target.getUTCFullYear();
+  const m = target.getUTCMonth() + 1;
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+
 /** Plain yyyy-mm month boundaries without converting through timestamps. */
 export function monthRangeISO(value = todayISO(), offset = 0) {
   const [year, month] = String(value).slice(0, 7).split('-').map(Number);
@@ -127,4 +138,46 @@ export function balanceTone(direction) {
   if (direction === 'PARTNER_OWES_US') return { text: 'text-amber-900', bg: 'from-amber-50 to-orange-50', border: 'border-amber-300', dot: 'bg-amber-500' };
   if (direction === 'WE_OWE_PARTNER') return { text: 'text-sky-900', bg: 'from-sky-50 to-blue-50', border: 'border-sky-300', dot: 'bg-sky-500' };
   return { text: 'text-emerald-900', bg: 'from-emerald-50 to-teal-50', border: 'border-emerald-300', dot: 'bg-emerald-500' };
+}
+
+/**
+ * Semantic signs and colors for Dad's real-world cash flow perspective.
+ * - SETTLE_IN (Partner pays Dad / Cash In): +៛... in emerald-600, soft green badge
+ * - SETTLE_OUT (Dad pays Partner / Cash Out): -៛... in red-600, soft red badge
+ * - LEND (Dad lends money to Partner): +៛... in amber-600, soft amber badge
+ * - PRODUCT (Partner delivers products to Dad): -៛... in sky-700, soft blue badge
+ */
+export function transactionVisuals(type) {
+  switch (type) {
+    case 'SETTLE_IN':
+      return {
+        sign: '+',
+        amountColor: 'text-emerald-600',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      };
+    case 'SETTLE_OUT':
+      return {
+        sign: '-',
+        amountColor: 'text-red-600',
+        badgeClass: 'bg-red-50 text-red-700 border-red-200',
+      };
+    case 'LEND':
+      return {
+        sign: '+',
+        amountColor: 'text-amber-600',
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+      };
+    case 'PRODUCT':
+      return {
+        sign: '-',
+        amountColor: 'text-sky-700',
+        badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+      };
+    default:
+      return {
+        sign: '',
+        amountColor: 'text-slate-700',
+        badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+      };
+  }
 }

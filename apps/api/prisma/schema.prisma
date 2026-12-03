@@ -99,6 +99,8 @@ model Entry {
   settlement    Settlement?
 
   @@index([partnerId, entryDate])
+  @@index([partnerId, voidedAt, entryDate])
+  @@index([partnerId, createdAt])
   @@index([partnerId, type, entryDate])
   @@index([voidedAt])
   @@index([voidedById])
@@ -195,6 +197,7 @@ model PeriodClosing {
 
   @@unique([partnerId, closingKey])
   @@index([partnerId, periodStart, periodEnd])
+  @@index([partnerId, status, periodEnd])
   @@index([status])
 }
 

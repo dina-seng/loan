@@ -54,11 +54,9 @@ beforeAll(async () => {
   expect((await member.post('/api/v1/auth/login')
     .send({ username: `member-${suffix}`, password: 'test-pass-123' })).status).toBe(200);
 
-  const created = await owner.post('/api/v1/products').send({
-    name: `កាប់-${suffix}`, unit: 'គីឡូ', defaultUnitPrice: '80000',
+  product = await prisma.product.create({
+    data: { name: `កាប់-${suffix}`, unit: 'គីឡូ', defaultUnitPrice: 80000n },
   });
-  expect(created.status).toBe(201);
-  product = created.body.data;
 });
 
 afterAll(async () => {
@@ -88,17 +86,17 @@ describe('Business Ledger spec v4', () => {
     const delivery = await post('/api/v1/deliveries', {
       deliveryDate: '2021-01-03',
       items: [
-        { productId: product.id, quantity: '2.500' },
-        { productName: 'ឈើ', quantity: '1.200', unitPrice: '25000' },
+        { productId: product.id, quantity: '2' },
+        { productName: 'ឈើ', quantity: '2', unitPrice: '35000' },
       ],
     }, partnerA.id);
     expect(delivery.status).toBe(201);
     expect(delivery.body.data.amount).toBe('230000');
     expect(delivery.body.data.deliveryItems).toHaveLength(2);
     expect(delivery.body.data.deliveryItems[0]).toEqual(expect.objectContaining({
-      productName: product.name, quantity: '2.500', unitPrice: '80000', lineTotal: '200000',
+      productName: product.name, quantity: '2', unitPrice: '80000', lineTotal: '160000',
     }));
-    expect(delivery.body.data.deliveryItems[1].lineTotal).toBe('30000');
+    expect(delivery.body.data.deliveryItems[1].lineTotal).toBe('70000');
     expect(await balanceOf(partnerA.id)).toBe(270000);
 
     const payment = await post('/api/v1/payments', {

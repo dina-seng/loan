@@ -4,15 +4,20 @@ import { KIND_BY_TYPE, signedAmount } from './ledger.js';
 
 const dateOrNull = (value) => (value ? toISODate(value) : null);
 
+function formatQuantityInteger(value) {
+  const str = String(value ?? '').trim();
+  if (/^\d+$/.test(str)) return str;
+  const numeric = Number(str);
+  return Number.isFinite(numeric) ? String(Math.round(numeric)) : '0';
+}
+
 export function deliveryItemJson(item) {
   return {
     id: item.id,
     productId: item.productId ?? null,
     productName: item.productName,
     unit: item.unit ?? null,
-    quantity: typeof item.quantity?.toFixed === 'function'
-      ? item.quantity.toFixed(3)
-      : String(item.quantity),
+    quantity: formatQuantityInteger(item.quantity),
     unitPrice: money(item.unitPrice),
     lineTotal: money(item.lineTotal),
     sortOrder: item.sortOrder,
@@ -89,16 +94,27 @@ export function closingJson(row) {
   };
 }
 
-export function productJson(row) {
+export function dashboardJson(result) {
   return {
-    id: row.id,
-    name: row.name,
-    unit: row.unit ?? null,
-    defaultUnitPrice: row.defaultUnitPrice == null ? null : money(row.defaultUnitPrice),
-    note: row.note ?? null,
-    isActive: row.isActive,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    partner: {
+      id: result.partner.id,
+      name: result.partner.name,
+      openingBalance: money(result.partner.openingBalance),
+    },
+    period: { from: null, to: null },
+    balance: money(result.balance),
+    direction: result.direction,
+    totals: {
+      totalLent: money(result.totals.totalLent ?? 0n),
+      totalProductValue: money(result.totals.totalProductValue ?? result.totals.totalDelivered ?? 0n),
+      receivedPayments: money(result.totals.receivedPayments ?? result.totals.totalReceived ?? 0n),
+      outgoingPayments: money(result.totals.outgoingPayments ?? result.totals.totalPaidOut ?? 0n),
+      transactionCount: result.totals.transactionCount ?? result.totals.count ?? 0,
+    },
+    netFlow: money(result.netFlow),
+    firstOpenDate: result.firstOpenDate,
+    closedPeriod: result.closedPeriod,
+    recentEntries: result.recentEntries.map(entryJson),
   };
 }
 

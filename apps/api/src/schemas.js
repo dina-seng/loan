@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parseDate } from './dates.js';
 import { AppError } from './errors.js';
+import { normalizeDigits } from './money.js';
 
 const dateString = z.string().refine((value) => {
   try { parseDate(value); return true; } catch { return false; }
@@ -13,10 +14,18 @@ const amountString = z.union([
   z.number().int(),
 ]);
 
-const quantityString = z.union([
-  z.string().trim().min(1).max(20),
-  z.number(),
-]);
+const quantityInteger = z.preprocess((value) => {
+  if (typeof value === 'string') {
+    const normalized = normalizeDigits(value).trim().replace(/[\s,]/g, '');
+    if (!normalized) return NaN;
+    return Number(normalized);
+  }
+  if (typeof value === 'number') return value;
+  return NaN;
+}, z.number({ invalid_type_error: 'សូមបញ្ចូលបរិមាណជាលេខគត់' })
+  .int('សូមបញ្ចូលបរិមាណជាលេខគត់')
+  .positive('ចំនួនត្រូវធំជាង ០')
+  .max(999999999999999, 'បរិមាណធំពេក'));
 
 const note = z.string().trim().max(500).optional().nullable().transform((v) => v || null);
 const reference = z.string().trim().min(1).max(80).optional().nullable().transform((v) => v || null);
@@ -66,31 +75,15 @@ export const partnerUpdateSchema = z.object({
   message: 'សូមបញ្ចូលទិន្នន័យដែលត្រូវកែ',
 });
 
-export const productCreateSchema = z.object({
-  name: z.string().trim().min(1, 'សូមបញ្ចូលឈ្មោះទំនិញ').max(120),
-  unit: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
-  defaultUnitPrice: amountString.optional().nullable(),
-  note,
-});
-
-export const productUpdateSchema = z.object({
-  name: z.string().trim().min(1, 'សូមបញ្ចូលឈ្មោះទំនិញ').max(120).optional(),
-  unit: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
-  defaultUnitPrice: amountString.optional().nullable(),
-  note,
-  isActive: z.boolean().optional(),
-}).refine((value) => Object.keys(value).length > 0, { message: 'សូមបញ្ចូលទិន្នន័យដែលត្រូវកែ' });
-
 const deliveryItemSchema = z.object({
   productId: uuid.optional().nullable(),
   productName: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
   unit: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
-  quantity: quantityString,
+  quantity: quantityInteger,
   unitPrice: amountString.optional().nullable(),
+  lineTotal: amountString.optional().nullable(),
+  amount: amountString.optional().nullable(),
   note: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
-}).refine((value) => Boolean(value.productId || value.productName), {
-  message: 'សូមជ្រើសរើស ឬបញ្ចូលឈ្មោះទំនិញ',
-  path: ['productName'],
 });
 
 export const deliveryCreateSchema = z.object({
@@ -150,17 +143,6 @@ export const entryListSchema = z.object({
   includeVoided: booleanQuery.default(false),
 });
 
-export const listQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  from: dateString.optional(),
-  to: dateString.optional(),
-  type: z.enum(['LEND', 'PRODUCT', 'SETTLE_IN', 'SETTLE_OUT']).optional(),
-  kind: z.enum(['LENDING', 'DELIVERY', 'PAYMENT']).optional(),
-  search: z.string().trim().max(120).optional(),
-  includeVoided: booleanQuery.default(false),
-});
-
 export const periodQuerySchema = z.object({
   startDate: dateString,
   endDate: dateString,
@@ -173,6 +155,10 @@ export const periodFilterSchema = z.object({
 }).refine((value) => !value.from || !value.to || value.from <= value.to, {
   message: 'ថ្ងៃបញ្ចប់ត្រូវនៅក្រោយថ្ងៃចាប់ផ្តើម',
   path: ['to'],
+});
+
+export const monthlyReportQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'ទម្រង់ខែមិនត្រឹមត្រូវ (YYYY-MM)').optional(),
 });
 
 export const auditListSchema = z.object({

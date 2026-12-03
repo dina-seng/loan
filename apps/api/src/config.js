@@ -13,6 +13,10 @@ function num(value, fallback) {
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProduction = nodeEnv === 'production';
+const cookieSameSite = process.env.COOKIE_SAME_SITE || (isProduction ? 'none' : 'lax');
+const cookieSecure = cookieSameSite === 'none'
+  ? true
+  : (process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : isProduction);
 
 export const config = {
   nodeEnv,
@@ -23,8 +27,8 @@ export const config = {
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   apiUrl: process.env.API_URL || `http://localhost:${num(process.env.PORT, 4000)}`,
   cookieName: 'bl_session',
-  cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : isProduction,
-  cookieSameSite: process.env.COOKIE_SAME_SITE || (isProduction ? 'none' : 'lax'),
+  cookieSecure,
+  cookieSameSite,
   sessionTtlDays: num(process.env.SESSION_TTL_DAYS, 7),
   businessTimeZone: process.env.BUSINESS_TIME_ZONE || 'Asia/Phnom_Penh',
   loginMaxAttempts: num(process.env.LOGIN_MAX_ATTEMPTS, 5),

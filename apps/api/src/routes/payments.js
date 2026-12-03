@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { prisma } from '../db.js';
 import { asyncHandler, notFound, ok } from '../errors.js';
-import { createSettlement, fetchEntries } from '../ledger.js';
+import { createSettlement, fetchEntries, getActiveDashboard, voidEntry } from '../ledger.js';
 import { parseDate } from '../dates.js';
 import { parseAmount } from '../money.js';
 import { assertUuidParam } from '../partner.js';
-import { settlementJson } from '../serialize.js';
+import { dashboardJson, settlementJson } from '../serialize.js';
 import { paymentCreateSchema, validate, voidSchema } from '../schemas.js';
-import { voidEntry } from '../ledger.js';
 
 export const paymentsRouter = Router();
 
@@ -63,7 +62,8 @@ paymentsRouter.post('/', validate(paymentCreateSchema), asyncHandler(async (req,
     reference: data.reference,
     userId: req.user.id,
   });
-  ok(res, settlementJson({ ...row.settlement, entry: row }), undefined, created ? 201 : 200);
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, settlementJson({ ...row.settlement, entry: row }), { dashboard: dashboardJson(dashboard) }, created ? 201 : 200);
 }));
 
 paymentsRouter.post('/:id/void', validate(voidSchema), asyncHandler(async (req, res) => {
@@ -75,5 +75,6 @@ paymentsRouter.post('/:id/void', validate(voidSchema), asyncHandler(async (req, 
     reason: req.valid.reason,
     userId: req.user.id,
   });
-  ok(res, settlementJson({ ...updated.settlement, entry: updated }));
+  const dashboard = await getActiveDashboard(req.partnerId, undefined, { partner: req.partner });
+  ok(res, settlementJson({ ...updated.settlement, entry: updated }), { dashboard: dashboardJson(dashboard) });
 }));

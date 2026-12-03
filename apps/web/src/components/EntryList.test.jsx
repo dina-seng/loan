@@ -31,12 +31,14 @@ describe('EntryList', () => {
     expect(screen.getByText('ឱ្យខ្ចី ៛1,000,000 · ទំនិញ ៛0')).toBeInTheDocument();
   });
 
-  it('labels every type in Khmer and never prints a negative amount', () => {
+  it('labels every type in Khmer and displays semantic signs and colors for Dad\'s cash flow', () => {
     render(<EntryList entries={entries} monthlyTotals={monthlyTotals} />);
     expect(screen.getAllByText(labels.lend).length).toBeGreaterThan(0);
     expect(screen.getAllByText(labels.product).length).toBeGreaterThan(0);
     expect(screen.getByText(labels.settleIn)).toBeInTheDocument();
-    expect(screen.queryByText(/-\s*៛/)).toBeNull();
+    expect(screen.getByText('+៛5,000,000')).toHaveClass('text-amber-600');
+    expect(screen.getByText('-៛2,000,000')).toHaveClass('text-sky-700');
+    expect(screen.getAllByText('+៛1,000,000')[1]).toHaveClass('text-emerald-600');
   });
 
   it('hands the row to the delete flow instead of deleting directly', () => {
@@ -58,6 +60,19 @@ describe('EntryList', () => {
   it('shows an empty state when there are no entries', () => {
     render(<EntryList entries={[]} />);
     expect(screen.getByText(labels.noData)).toBeInTheDocument();
+  });
+
+  it('formats delivery item quantities as whole integers with comma grouping (no .000)', () => {
+    const deliveryWithDecimals = entry('p1', 'PRODUCT', '2026-11-27', '2718000', {
+      deliveryItems: [
+        { id: 'i1', productName: 'ស្បោង', quantity: '755.000', unitPrice: '3600', lineTotal: '2718000' },
+        { id: 'i2', productName: 'ទំនិញ', quantity: '1250.000', unitPrice: '0', lineTotal: '45000' },
+      ],
+    });
+    render(<EntryList entries={[deliveryWithDecimals]} />);
+    expect(screen.getByText('(755 × ៛3,600)')).toBeInTheDocument();
+    expect(screen.getByText('(1,250 · ៛45,000)')).toBeInTheDocument();
+    expect(screen.queryByText(/\.000/)).toBeNull();
   });
 });
 

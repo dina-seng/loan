@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   balanceTone, defaultPeriodISO, formatAmountInput, formatDate, formatMoney, formatMonth,
-  formatNumber, formatPositive, formatQuantityInput, monthKey, monthRangeISO, normalizeAmountInput,
-  todayISO,
+  formatNumber, formatPositive, formatQuantity, formatQuantityInput, monthKey, monthRangeISO,
+  normalizeAmountInput, normalizeQuantityInput, shiftMonthISO, todayISO, transactionVisuals,
 } from './money.js';
 
 describe('Khmer money helpers', () => {
@@ -33,8 +33,16 @@ describe('Khmer money helpers', () => {
 
     expect(formatQuantityInput('')).toBe('');
     expect(formatQuantityInput('1500')).toBe('1,500');
-    expect(formatQuantityInput('1500.')).toBe('1,500.');
-    expect(formatQuantityInput('1500.25')).toBe('1,500.25');
+    expect(formatQuantityInput('១,២៥០')).toBe('1,250');
+  });
+
+  it('formats quantities as whole integers without trailing decimals and strips decimals on input', () => {
+    expect(formatQuantity('755.000')).toBe('755');
+    expect(formatQuantity('1250.000')).toBe('1,250');
+    expect(formatQuantity('755.6')).toBe('756');
+    expect(formatQuantity(1250)).toBe('1,250');
+    expect(normalizeQuantityInput('755.')).toBe('755');
+    expect(normalizeQuantityInput('១,២៥០.៥')).toBe('12505');
   });
 });
 
@@ -49,6 +57,12 @@ describe('report periods', () => {
     const period = defaultPeriodISO();
     expect(period.from).toBe(`${todayISO().slice(0, 7)}-01`);
     expect(period.to).toBe(todayISO());
+  });
+  it('shifts month strings forward and backward across years', () => {
+    expect(shiftMonthISO('2026-11', -1)).toBe('2026-10');
+    expect(shiftMonthISO('2026-11', 1)).toBe('2026-12');
+    expect(shiftMonthISO('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonthISO('2025-12', 1)).toBe('2026-01');
   });
 });
 
@@ -72,5 +86,43 @@ describe('balance tones', () => {
   it('uses three distinct colors for the three states', () => {
     expect(balanceTone('PARTNER_OWES_US').dot).not.toBe(balanceTone('WE_OWE_PARTNER').dot);
     expect(balanceTone('SETTLED').dot).not.toBe(balanceTone('PARTNER_OWES_US').dot);
+  });
+});
+
+describe('transaction visuals for Dad\'s cash flow', () => {
+  it('maps SETTLE_IN to + and emerald green', () => {
+    const v = transactionVisuals('SETTLE_IN');
+    expect(v.sign).toBe('+');
+    expect(v.amountColor).toBe('text-emerald-600');
+    expect(v.badgeClass).toContain('bg-emerald-50');
+    expect(v.badgeClass).toContain('text-emerald-700');
+    expect(v.badgeClass).toContain('border-emerald-200');
+  });
+
+  it('maps SETTLE_OUT to - and red', () => {
+    const v = transactionVisuals('SETTLE_OUT');
+    expect(v.sign).toBe('-');
+    expect(v.amountColor).toBe('text-red-600');
+    expect(v.badgeClass).toContain('bg-red-50');
+    expect(v.badgeClass).toContain('text-red-700');
+    expect(v.badgeClass).toContain('border-red-200');
+  });
+
+  it('maps LEND to + and amber', () => {
+    const v = transactionVisuals('LEND');
+    expect(v.sign).toBe('+');
+    expect(v.amountColor).toBe('text-amber-600');
+    expect(v.badgeClass).toContain('bg-amber-50');
+    expect(v.badgeClass).toContain('text-amber-700');
+    expect(v.badgeClass).toContain('border-amber-200');
+  });
+
+  it('maps PRODUCT to - and sky/slate blue', () => {
+    const v = transactionVisuals('PRODUCT');
+    expect(v.sign).toBe('-');
+    expect(v.amountColor).toBe('text-sky-700');
+    expect(v.badgeClass).toContain('bg-sky-50');
+    expect(v.badgeClass).toContain('text-sky-700');
+    expect(v.badgeClass).toContain('border-sky-200');
   });
 });
